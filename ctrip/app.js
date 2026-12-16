@@ -130,9 +130,12 @@ function examples(day){
  id,type,place,date:shift(day,start),end:shift(day,start+len),booked:shift(day,booked),amount,flag,from,to,depart,arrive,code,example:true,journey:({F105:'105',H106:'105',T101:'101',H102:'101'})[id]})).concat(scheduled(day))
 }
 if(!state.demoDay){state.demoDay=isoDay();save()}
-const preset=examples(state.demoDay)
+// 归档版本按固定日期计算，首次启动时间不会将旧订单推到未来。
+const cutoff=isoDay()<'2026-12-15'?isoDay():'2026-12-15'
+const preset=examples(shift(cutoff,-40))
 function records(){
- return [...state.bookings,...(state.samples?preset:[])].map(o=>({...o,
+ const savedRows=state.bookings.filter(o=>!featuredIds.has(o.id))
+ return [...featured,...savedRows,...(state.samples?preset:[])].map(o=>({...o,
  flag:state.changes[o.id]??o.flag,score:state.scores[o.id]||0})).sort((a,b)=>b.booked.localeCompare(a.booked))
 }
 const getOrder=id=>records().find(o=>o.id===id)
@@ -145,7 +148,7 @@ function status(o,day=isoDay()){
 }
 const activeOrder=o=>['未出行','出行中'].includes(status(o))
 const reviewable=o=>!o.local&&status(o)==='已完成'&&!o.score
-const displayStatus=o=>o.local?(status(o)==='已完成'?'历史记录':'已记录'):status(o)==='未出行'?(o.from?'已出票':'预订成功'):status(o)
+const displayStatus=o=>o.featured?'已记录':o.local?(status(o)==='已完成'?'历史记录':'已记录'):status(o)==='未出行'?(o.from?'已出票':'预订成功'):status(o)
 function info(o){
  const c=cities[o.place],len=nights(o.date,o.end)
  if(o.from)return [o.from+' → '+o.to,o.date+'　'+o.depart+' – '+nextDay(o)+o.arrive,o.code+(o.via?' · 经'+o.via:'')+(o.minutes?' · '+duration(o)+' · 当地时间':'')]
@@ -176,7 +179,7 @@ function orderCard(o){
  const [title,line,sub]=info(o)
  return `<article class="oc ${status(o)==='已取消'?'void':''}">
  ${btn('order/'+o.id,`<div class="flex">${badge(o.type)}<b>${o.type}</b><span class="push">${displayStatus(o)}</span></div>
- <div class="ocbody"><b>${title}</b><p>${line}</p><p>${sub}</p>${o.local?'<small>本机记录</small>':'<strong>¥'+o.amount+'</strong>'}${o.flag==='refund'?'<small>已退款 ¥'+o.amount+'</small>':''}</div>`,'ocopen')}
+ <div class="ocbody"><b>${title}</b><p>${line}</p><p>${sub}</p>${o.featured?'<small>行程记录</small>':o.local?'<small>本机记录</small>':'<strong>¥'+o.amount+'</strong>'}${o.flag==='refund'?'<small>已退款 ¥'+o.amount+'</small>':''}</div>`,'ocopen')}
  <div class="ocactions">${btn('order/'+o.id,'订单详情'+arrow)}${orderActions(o)}</div></article>`
 }
 function orderResults(tab){
@@ -284,7 +287,7 @@ function hotels(){
 }
 
 
-// 可选择的航线与酒店，日期由用户在设备上指定。
+// 航线和酒店目录，供内置行程和本机补录使用。
 const resort='吉林省抚松县长白山国际度假区南区冠冕街236号'
 const resortPage='https://hotels.ctrip.com/hotels/533948.html'
 const connections=[
@@ -306,6 +309,26 @@ function localBooking(key,date,len=3){
  return hotel?{...common,type:'酒店',place:15,hotel:cities[15].hotel,area:resort,end:shift(date,len),note:'晚间抵达 · 15:00 后入住 · 12:00 前离店'}:
  {...common,...flight,end:date,type:'机票'}
 }
+// 沿用旧版补录的标识，使已有的本机记录不重复显示。
+const featured=[
+ ['9C7075','2026-12-15'],['stay','2026-12-15'],['HO2098','2026-12-16'],['ZH9637','2026-12-17']
+].map(([key,date])=>({...localBooking(key,date,3),featured:true,booked:date}))
+const featuredIds=new Set(featured.map(o=>o.id))
+const myReservations=()=>records().filter(o=>o.local)
+if(!state.archive24){
+ // 只迁移升级前已存在的其他安排，后续手动规划仍可选择未来日期。
+ const old=[...state.plans,...state.bookings.filter(o=>!featuredIds.has(o.id))]
+ const finalDay=old.reduce((d,o)=>(o.end||o.date)>d?(o.end||o.date):d,'')
+ if(finalDay>=cutoff){
+ const delta=nights(finalDay,cutoff)-1
+ for(const o of old)if((o.end||o.date)>=cutoff){
+ for(const k of ['booked','date','end'])if(o[k])o[k]=shift(o[k],delta)
+ // 原付款标记保留，过期状态由 status 按新日期计算。
+ }
+ }
+ state.archive24=true
+ save()
+}
 function conflicts(o){
  if(!o.local||o.type!=='酒店')return ''
  const trip=records().find(f=>f.origin===o.place&&f.date>o.date&&f.date<o.end&&status(f)!=='已取消')
@@ -318,7 +341,7 @@ function bookingPicker(day=isoDay(),len=3){
  show('补录预订',`<div class="flex">${btn(change+shift(week,-7)+'/'+len,'上周','more')}<b>${day}</b>${btn(change+shift(week,7)+'/'+len,'下周','push more')}</div>
  <div class="week">${Array.from({length:7},(_,i)=>shift(week,i)).map(d=>btn(change+d+'/'+len,weekday(d)+'<br>'+shortDay(d).replace('月','/').replace('日',''),d===day?'active':'')).join('')}</div>
  <p>选择出发或入住日期，点选下方记录。仅在本机保存。</p>
- ${entries.map((o,i)=>`${i===3?'<label>住宿晚数<select id="stayLength">'+options([1,2,3,4,5,6,7],len)+'</select></label>':''}${btn('saveLocal/'+(o.number||'stay')+'/'+day+'/'+len, badge(o.type)+'<span>'+(o.code||o.hotel)+'<br><small>'+(o.from?o.from+' → '+o.to+'<br>'+o.depart+' – '+o.arrive:shortDay(day)+' 至 '+shortDay(o.end))+'</small></span><b class="push">'+(state.bookings.some(b=>b.id===o.id)?'已添加':'添加')+'</b>','refer importrow')}`).join('')}
+ ${entries.map((o,i)=>`${i===3?'<label>住宿晚数<select id="stayLength">'+options([1,2,3,4,5,6,7],len)+'</select></label>':''}${btn('saveLocal/'+(o.number||'stay')+'/'+day+'/'+len, badge(o.type)+'<span>'+(o.code||o.hotel)+'<br><small>'+(o.from?o.from+' → '+o.to+'<br>'+o.depart+' – '+o.arrive:shortDay(day)+' 至 '+shortDay(o.end))+'</small></span><b class="push">'+(getOrder(o.id)?'已添加':'添加')+'</b>','refer importrow')}`).join('')}
  ${btn('localTrips','查看我的预订','primary')}`)
  $('#stayLength').onchange=e=>bookingPicker(day,+e.target.value)
 }
@@ -327,13 +350,13 @@ function myBookings(){
  return header('我的预订')+`<div class="pad">${list.map(g=>`<div class="stop"><h3>${g.date} <small>${weekday(g.date)} · ${cities[g.place].name}</small></h3>${g.items.map(tripCard).join('')}</div>`).join('')||'<p>暂无补录记录</p>'}${btn('bookingPicker','补录预订','primary')}</div>`
 }
 function localDetail(o){
- return `<section class="receipt">${header('预订记录')}<h1>${info(o)[0]}</h1><div class="hint">本机记录 · 仅供行程规划，不可作为出行凭证</div>
+ return `<section class="receipt">${header('预订记录')}<h1>${info(o)[0]}</h1><div class="hint">仅供行程规划，不可作为出行凭证</div>
  <article>${badge(o.type)} ${o.date} ${weekday(o.date)}<h2>${o.code||o.hotel}</h2>
  ${o.from?legList(o)||'<p>'+o.depart+' '+o.from+' → '+o.arrive+' '+o.to+'</p>':'<p>'+resort+'</p><p>'+o.date+' 入住 · '+o.end+' 离店 · '+nights(o.date,o.end)+'晚</p>'}
  ${o.legs?'':'<p>'+o.note+'</p>'}${conflicts(o)}
  ${o.type==='酒店'?'<a href="'+resortPage+'" target="_blank" rel="noopener noreferrer">携程酒店资料 ›</a>':''}</article>
  ${btn('tripDetail/'+o.id,'行程详情'+arrow,'refer')}${btn('localTrips','我的预订'+arrow,'refer')}${btn('city/'+o.place,'目的地攻略'+arrow,'refer')}
- ${btn('dropLocal/'+o.id,'移除本机记录','more')}</section>`
+ ${o.featured?'':btn('dropLocal/'+o.id,'移除本机记录','more')}</section>`
 }
 
 function journeys(rows){
@@ -355,7 +378,7 @@ const duration=o=>o.minutes?Math.floor(o.minutes/60)+'h '+String(o.minutes%60).p
 const nextDay=o=>o.end>o.date?'次日 ':''
 function tripRows(){
  const plans=state.plans.map((p,i)=>({...p,end:p.end||p.date,index:i,manual:true,place:+p.id}))
- return journeys([...records().filter(o=>activeOrder(o)||status(o)==='已完成'),...plans]).filter(g=>(g.end<isoDay())===view.past)
+ return journeys([...records().filter(o=>activeOrder(o)||status(o)==='已完成'),...plans]).filter(g=>(!g.items.some(o=>o.featured)&&g.end<isoDay())===view.past)
 }
 const airlines={MU:'东方航空',CA:'中国国航',ZH:'深圳航空',CX:'国泰航空',JL:'日本航空',NH:'全日空',CZ:'南方航空',MF:'厦门航空',HU:'海南航空',HX:'香港航空','3U':'四川航空'}
 function travelDetail(o){
@@ -380,12 +403,12 @@ function travelDetail(o){
  <p class="who">${svg('BedDouble',19)} ${o.local?'晚间抵达 · 房型未录入':(o.rooms||1)+' 间 · 双人房 · '+(o.guests||2)+' 位成人'}</p>${conflicts(o)}
  <details open><summary>入住须知</summary>${o.place===15?`<p>酒店提供固定时段免费接机，具体班次请向酒店确认。</p><a href="${resortPage}" target="_blank" rel="noopener noreferrer">携程酒店资料 ›</a>`:'<p>携带入住人有效证件，早餐与房型以酒店确认为准。</p>'}</details>`:`<p>${sub}</p><p>${line}</p>`}`
  const related=records().filter(r=>r.id!==o.id&&((o.journey&&r.journey===o.journey)||(o.local&&r.local&&Math.abs(nights(o.date,r.date))<=3)))
- return `<div class="journeyDetail">${header('行程')}<div class="tripnotice">${displayStatus(o)} · ${o.local?'本机记录':'仅供行程规划'}，不可作为出行凭证</div>
+ return `<div class="journeyDetail">${header('行程')}<div class="tripnotice">${displayStatus(o)} · ${o.featured?'行程记录':o.local?'本机记录':'仅供行程规划'}，不可作为出行凭证</div>
  <article>${routeDetails}</article>
  <div class="station"><div class="flex"><b>${where}</b>${map(hotel&&o.place!==15?c.name+c.spots[0]:where)}</div>
  ${btn('service/'+(o.type==='火车票'?'专车·租车':'接送机'),svg('CarFront',17)+(o.type==='火车票'?'车站接送':'接送机服务'),'more')}
  ${o.from?map(o.to).replace(' 地图',' 到达地') :''}</div>
- <article>${heading('预订信息',btn('order/'+o.id,'订单详情'+arrow,'more'))}<p>${o.local?'录入':'预订'}日期　${o.booked}</p>
+ <article>${heading('预订信息',btn('order/'+o.id,'订单详情'+arrow,'more'))}<p>${o.featured?'出行':o.local?'录入':'预订'}日期　${o.booked}</p>
  ${related.map(r=>listRow(null,'tripDetail/'+r.id,info(r)[0],r.date+' · '+r.type+' · '+displayStatus(r))).join('')}</article>
  <article>${heading('发现')}${listRow(c,'city/'+c.id,c.name+'旅行攻略',c.spots.join(' · '))}${listRow(c,'post/'+c.id,c.title,c.author+' · 旅拍')}</article></div>`
 }
@@ -415,7 +438,7 @@ function myTrips(){
  <div class="flex"><h1>我的行程</h1><span class="push">${first?shortDay(first.date)+' · '+cityLabel(first.place):''}</span></div>
  <div class="tripfocus"><div class="flex">${service.map((t,i)=>btn('transfer/'+i,t,i===view.transfer?'accent':'')).join('')}${btn('openOrders/0','全部订单'+arrow,'push')}</div>
  <div class="flex pickup">${svg('CarFront',20)}${view.transfer===2?'包车游 · '+(first?cityLabel(first.place):city().name):station+' · '+service[view.transfer]}${btn('service/'+(view.transfer===2?'专车·租车':'接送机'),'查看服务','push')}</div></div></div>
- <section class="timeline">${state.bookings.some(o=>o.local)?btn('localTrips',svg('TicketsPlane')+' 我的预订 · '+state.bookings.filter(o=>o.local).length+' 条'+arrow,'refer quickbooking'):''}<div class="flex switchtrip">${btn('when/next','近期行程',!view.past?'accent':'') }${btn('when/past','历史行程',view.past?'accent':'')}<small class="push">${list.length} 次行程</small></div>
+ <section class="timeline">${myReservations().length?btn('localTrips',svg('TicketsPlane')+' 我的预订 · '+myReservations().length+' 条'+arrow,'refer quickbooking'):''}<div class="flex switchtrip">${btn('when/next','近期行程',!view.past?'accent':'') }${btn('when/past','历史行程',view.past?'accent':'')}<small class="push">${list.length} 次行程</small></div>
  <div class="citystrip">${[-1,...ids].map(id=>btn('tripCity/'+id,id===-1?'全部':cityLabel(id),view.destination===id?'active':'')).join('')}</div>
  ${list.map(card).join('')||btn('dest','本栏暂无行程，去探索目的地'+arrow,'more')}</section>${icon('addTrip','Plus','添加行程','addtrip')}`
 }
@@ -450,7 +473,7 @@ function addFlight(number,date){
 const countries=cities.map((c,id)=>({6:'日本',7:'法国',8:'泰国',11:'日本'})[id]||'中国')
 const domestic=id=>countries[id]==='中国'
 function visits(){
- return [...records().filter(o=>status(o)==='已完成'),...state.marks.map((o,index)=>({...o,index,manual:true}))].sort((a,b)=>b.date.localeCompare(a.date))
+ return [...records().filter(o=>!o.featured&&status(o)==='已完成'),...state.marks.map((o,index)=>({...o,index,manual:true}))].sort((a,b)=>b.date.localeCompare(a.date))
 }
 function shownVisits(){
  return visits().filter(o=>(view.world||domestic(o.place))&&(view.year==='全部'||o.date.startsWith(view.year)))
@@ -479,7 +502,7 @@ function memory(id){
  const c=cities[id],list=shownVisits().filter(o=>o.place===+id)
  return header(c.name+' · 旅行记录')+`<div class="pad"><img class="memory" src="${c.img}" alt="${c.name}">${heading(view.year+' · '+journeys(list).length+' 次到访')}
  ${journeys(list).map(g=>`<section class="block">${heading(g.date+(g.date===g.end?'':' 至 '+g.end.slice(5)))}
- ${g.items.map(o=>o.manual?`<div class="plan">${listRow(null,'city/'+id,o.date,'手动添加的足迹')}${icon('eraseMark/'+o.index,'Trash2','移除足迹')}</div>`:listRow(null,'order/'+o.id,info(o)[0],o.type+' · '+(o.from?o.code+' '+o.depart+'–'+nextDay(o)+o.arrive:o.type==='酒店'?nights(o.date,o.end)+'晚':'已完成')+' · '+o.booked+(o.local?' 录入':' 预订'))).join('')}</section>`).join('')}
+ ${g.items.map(o=>o.manual?`<div class="plan">${listRow(null,'city/'+id,o.date,'手动添加的足迹')}${icon('eraseMark/'+o.index,'Trash2','移除足迹')}</div>`:listRow(null,'order/'+o.id,info(o)[0],o.type+' · '+(o.from?o.code+' '+o.depart+'–'+nextDay(o)+o.arrive:o.type==='酒店'?nights(o.date,o.end)+'晚':'已完成')+' · '+o.booked+(o.featured?' 出行':o.local?' 录入':' 预订'))).join('')}</section>`).join('')}
  ${btn('city/'+id,'重温目的地'+arrow,'refer')}</div>`
 }
 function messages(){
@@ -601,7 +624,7 @@ function recordAction(action){
  case 'bookingPicker':bookingPicker(id,+op||3);break
  case 'saveLocal':{
  const o=localBooking(id,op,+action.split('/')[3])
- if(!state.bookings.some(b=>b.id===o.id)){state.bookings.unshift(o);save();render(true)}
+ if(!getOrder(o.id)){state.bookings.unshift(o);save();render(true)}
  bookingPicker(op,+action.split('/')[3]);break
  }
  case 'dropLocal':show('移除本机记录？',btn('dropConfirmed/'+id,'确认移除','primary'));break
@@ -629,7 +652,7 @@ function recordAction(action){
  }
  case 'eraseMark':show('移除手动足迹？',btn('deleteMark/'+id,'确认移除','primary'));break
  case 'deleteMark':state.marks.splice(+id,1);save();render();break
- case 'preferences':show('设置',btn('samples',state.samples?'隐藏预置订单和关联足迹':'显示预置订单和关联足迹','refer')+btn('install','添加到主屏幕'+arrow,'refer')+btn('about','关于应用 · 2.3'+arrow,'refer')+'<p>只影响预置记录的显示，本机添加的行程、订单和足迹将保留。</p>');break
+ case 'preferences':show('设置',btn('samples',state.samples?'隐藏预置历史订单和关联足迹':'显示预置历史订单和关联足迹','refer')+btn('install','添加到主屏幕'+arrow,'refer')+btn('about','关于应用 · 2.4'+arrow,'refer')+'<p>只影响预置历史记录的显示，本机添加的行程、订单和足迹将保留。</p>');break
  case 'samples':state.samples=!state.samples;save();render(true);break
  case 'forget':state.history.splice(+id,1);save();inputQuery('');break
  default:return false
@@ -906,7 +929,7 @@ function act(action){
  case 'voice':listen();break
  case 'keyword':inputQuery(decodeURIComponent(value));remember();break
  case 'install':show('添加到主屏幕',navigator.standalone||matchMedia('(display-mode: standalone)').matches?'<p>已经在独立窗口中运行。</p>':'<p>在 iPhone 的 Safari 浏览器中打开此页，轻点分享按钮，选择“添加到主屏幕”，然后轻点“添加”。</p><p>首次从主屏幕打开时请保持联网，等待离线资源准备完成。</p>');break
- case 'about':show('关于应用','<p>2.3 · 独立行程管理工具，参考 flutter_ctrip 独立开发，与携程官方无关联。配图由 AI 生成，航班时刻和价格仅供参考，不提供订票或支付服务。</p><p>行程与收藏保存在本机。清除网站数据将删除记录。语音识别由浏览器提供，可能需要联网。</p><p>'+cacheStatus+'</p>');break
+ case 'about':show('关于应用','<p>2.4 · 独立行程管理工具，参考 flutter_ctrip 独立开发，与携程官方无关联。配图由 AI 生成，航班时刻和价格仅供参考，不提供订票或支付服务。</p><p>行程与收藏保存在本机。清除网站数据将删除记录。语音识别由浏览器提供，可能需要联网。</p><p>'+cacheStatus+'</p>');break
  default:
  if(parts()[0]==='search'&&cmd!=='dest')remember()
  if(cmd==='service')ui.order=value==='特价·爆款'
