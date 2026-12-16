@@ -385,3 +385,31 @@ body{background:#f5f6f8}
 .startfeed .dots{bottom:9px;left:9px}
 .startfeed .dots button{padding:8px 3px}
 @media(min-width:640px){.startfeed .hero{aspect-ratio:1.12}}
+
+/* 会员中心 */
+.sky button,.member nav,.member nav button,.mylinks button{display:flex;align-items:center;gap:4px}
+.coin{display:inline-grid;place-items:center;vertical-align:middle;border-radius:50%;width:17px;height:17px;background:#ffc533;color:#9e5100;font:bold 12px/1 Arial;border:1px solid #fff1a5}
+.avatar{display:grid;place-items:center;color:#317fe5;background:linear-gradient(140deg,#e8f7ff,#b7dbff);width:40px;height:40px;border-radius:50%}
+.member nav button{flex-direction:column;font-size:10px;width:38px}
+.member nav{gap:3px}
+.vipstrip{width:100%;padding:10px 12px;background:linear-gradient(110deg,#f9e8c7,#fffbef 68%,#ffe7b7);font-size:14px;font-weight:700;color:#644214;border-radius:10px}
+.vipstrip span{font-size:11px;font-weight:400}
+.vipstrip b{font-size:11px;padding:4px 9px;border-radius:20px;color:#fff5df;background:#725331}
+.tools button{position:relative}
+.totals button i,.redtip:after{position:absolute;background:#ff4a36;color:white;top:-1px;right:23%;border-radius:50%;width:7px;height:7px;content:""}
+.totals button i{width:auto;height:auto;right:0;top:-16px;padding:0 5px;background:linear-gradient(90deg,#ffa636,#ff6935);border-radius:6px 6px 6px 0;font:10px/16px sans-serif}
+.wallet .more{font-size:12px;color:#747984}
+.wallet .tools{padding:0;margin:0}
+.wallet{padding-inline:6px}
+.wallet .heading{padding-inline:7px}
+.mylinks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.mylinks button{justify-content:space-around;border-radius:11px;background:linear-gradient(115deg,white,#d4ecff);padding:16px 5px;font-size:13px;font-weight:bold;color:#224872}
+.mylinks button:nth-child(2){background:linear-gradient(115deg,white,#cdf4ee);color:#17685d}
+.mylinks button:last-child{background:linear-gradient(115deg,white,#ffe3d8);color:#88431d}
+.vipcard{padding:22px;color:#fff2db;background:radial-gradient(ellipse at 100% 0,#9e91e4,transparent 70%),linear-gradient(120deg,#24284a,#484078);border-radius:16px}
+.vipcard h2{font-size:25px;margin:16px 0}
+.vipcard svg{vertical-align:middle}
+.coupon{font-size:14px;gap:12px}
+.coupon strong{font-size:22px;color:#fe542d}
+.coupon small,.pad .block small{color:#727987}
+@media(max-width:355px){.vipstrip span{display:none}.member nav button{width:32px}.member h1{font-size:14px}.avatar{width:32px;height:32px}.mylinks button{font-size:11px}}
