@@ -1,9 +1,9 @@
 // 更新任何资源时同步修改缓存版本。仅缓存应用自身的公开静态资源。
 const prefix='ctrip-study-'
-const version=prefix+'2.2.0'
+const version=prefix+'2.3.0'
 const assets=['index.html','style.css','icons.js','data.js','app.js','manifest.webmanifest',
- ...['hotel.svg','jet.svg','palm.svg','sea.webp','icon180.png','icon192.png','icon512.png',
- ...Array.from({length:9},(_,i)=>i+'.webp')].map(x=>''+x)]
+ ...['hotel.svg','jet.svg','palm.svg','sea.webp','peaks.webp','icon180.png','icon192.png','icon512.png',
+ ...Array.from({length:17},(_,i)=>i+'.webp')].map(x=>''+x)]
 const url=path=>new URL(path,self.registration.scope).href
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(version)
