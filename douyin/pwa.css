@@ -1,0 +1,16 @@
+html {
+    background: #161622;
+}
+
+.pwa-mark {
+    position: fixed;
+    z-index: 999;
+    top: calc(env(safe-area-inset-top, 0px) + 5px);
+    right: 8px;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: rgb(22 22 34 / 72%);
+    color: #fff;
+    font: 10px/1.4 system-ui, sans-serif;
+    pointer-events: none;
+}

@@ -1,0 +1,13 @@
+{
+  "upstreamSource": "https://github.com/zyronon/douyin",
+  "publicDataCommit": "8cc6172c737dfaf0c914a2b27cdfee4eb2306f2e",
+  "upstreamBuild": "https://dy.typewords.cc/",
+  "publishedArchiveSHA256": "8f64f2c4221b8ad41128603aff143701b5446044f16d777e11ed75eb9a646f09",
+  "entry": "js/index-CIaIi-OK.js",
+  "bundledRuntimes": [
+    "vue-3.4.21",
+    "vue-router-4.3.0",
+    "vue-demi-0.14.7",
+    "mockjs-1.0.1-beta3"
+  ]
+}
