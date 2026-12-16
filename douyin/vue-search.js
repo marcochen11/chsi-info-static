@@ -2,6 +2,7 @@ import {normalize, withRecent} from "./catalog.js";
 
 const storageKey = "douyin-vue.search-history";
 let searchData;
+let authorData;
 
 export function matchWorks(works, authors, query, kind) {
     const words = normalize(query).split(/\s+/).filter(Boolean);
@@ -17,14 +18,23 @@ export function matchWorks(works, authors, query, kind) {
     });
 }
 
+async function fetchJSON(name) {
+    const response = await fetch(new URL(`./unpacked/data/${name}.json`, import.meta.url));
+    if (!response.ok) throw Error(name);
+    return response.json();
+}
+
+function loadAuthors() {
+    authorData ??= fetchJSON("users").catch(error => {
+        authorData = undefined;
+        throw error;
+    });
+    return authorData;
+}
+
 function loadDirectory() {
     if (!searchData) {
-        const fetchJSON = async name => {
-            const response = await fetch(new URL(`./unpacked/data/${name}.json`, import.meta.url));
-            if (!response.ok) throw Error(name);
-            return response.json();
-        };
-        searchData = Promise.all([fetchJSON("videos"), fetchJSON("users")]).then(([works, users]) => {
+        searchData = Promise.all([fetchJSON("videos"), loadAuthors()]).then(([works, users]) => {
             const authors = Object.fromEntries(users.map(user => [String(user.uid), user]));
             return {works, authors};
         }).catch(error => {
@@ -36,8 +46,7 @@ function loadDirectory() {
 }
 
 export function setupWorkSearch(Search, toDetail, imageURL) {
-    const {h, ref, shallowRef, computed, resolveComponent} = globalThis.Vue;
-    const Back = resolveComponent("dy-back");
+    const {h, ref, shallowRef, computed} = globalThis.Vue;
     const router = globalThis.VueRouter.useRouter();
     const route = globalThis.VueRouter.useRoute();
     const input = ref(String(route.query.q ?? ""));
@@ -48,6 +57,10 @@ export function setupWorkSearch(Search, toDetail, imageURL) {
     const failed = ref(false);
     const scroll = ref(null);
     const history = ref(readHistory());
+    const authors = ref([]);
+    loadAuthors().then(users => {
+        authors.value = [...new Set(users.map(user => user.nickname).filter(Boolean))].slice(0, 6);
+    }).catch(() => {});
 
     function readHistory() {
         try {
@@ -107,7 +120,10 @@ export function setupWorkSearch(Search, toDetail, imageURL) {
 
     return () => h("div", {class: "Search douyin-work-search"}, [
         h("header", {class: "header"}, [
-            h(Back, {mode: "light", onClick: () => router.back(), class: "mr1r"}),
+            h("button", {
+                type: "button", class: "search-back", "aria-label": "返回",
+                onClick: () => router.back(),
+            }, "‹"),
             h("form", {role: "search", onSubmit: event => {
                 event.preventDefault();
                 if (event.target.contains(document.activeElement)) document.activeElement.blur();
@@ -146,12 +162,17 @@ export function setupWorkSearch(Search, toDetail, imageURL) {
                 ? h("button", {type: "button", onClick: () => { limit.value += 24; }}, "查看更多")
                 : null,
         ] : [
-            h("div", {class: "search-history-head"}, [
+            history.value.length > 0 && h("div", {class: "search-history-head"}, [
                 h("strong", "最近搜索"),
                 history.value.length ? h("button", {type: "button", onClick: () => setHistory([])}, "清空") : null,
             ]),
             h("div", {class: "search-history"}, history.value.map(text =>
                 h("button", {type: "button", key: text, onClick: () => changeQuery(text)}, text))),
+            authors.value.length > 0 && h("section", {"aria-label": "搜索建议"}, [
+                h("div", {class: "search-history-head"}, [h("strong", "搜索建议")]),
+                h("div", {class: "search-history"}, authors.value.map(text =>
+                    h("button", {type: "button", key: text, onClick: () => changeQuery(text)}, text))),
+            ]),
         ]),
     ]);
 }

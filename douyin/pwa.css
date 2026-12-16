@@ -1,7 +1,7 @@
 .pwa-mark {
     position: fixed;
     z-index: 999;
-    top: calc(env(safe-area-inset-top, 0px) + 4px);
+    top: calc(env(safe-area-inset-top, 0px) + 55px);
     right: 6px;
     padding: 2px 5px;
     border-radius: 4px;
@@ -38,6 +38,15 @@
     background: var(--second-btn-color-tran, #30303a);
 }
 .douyin-work-search form button { color: #ff8299; min-height: 38rem; }
+.douyin-work-search .search-back {
+    flex: none;
+    width: 38rem;
+    min-height: 40rem;
+    padding: 0;
+    margin-right: 6rem;
+    font-size: 27rem;
+    background: transparent;
+}
 .search-types, .search-history { display: flex; flex-wrap: wrap; gap: 8rem; }
 .search-types [aria-pressed="true"] { background: #474752; color: #fff; }
 .search-history-head { display: flex; align-items: center; justify-content: space-between; min-height: 43rem; }
