@@ -13,7 +13,7 @@ const empty=text=>`<div class="empty">${svg('Luggage',42)}<p>${text}</p>${btn('d
 const nav=[['home','House','首页'],['inbox','MessageCircle','消息'],['travel','Orbit','社区'],['trips','CalendarDays','行程'],['me','UserRound','我的']]
 let saved={}
 try{saved=JSON.parse(localStorage.getItem('ctrip.v1'))||{}}catch{}
-const state=Object.assign({city:0,favs:[],likes:[],recent:[],history:[],plans:[],samples:true,bookings:[],marks:[],scores:{},changes:{}},saved)
+const state=Object.assign({city:0,favs:[],likes:[],recent:[],history:[],plans:[],signs:[],samples:true,bookings:[],marks:[],scores:{},changes:{}},saved)
 function save(){
  try{localStorage.setItem('ctrip.v1',JSON.stringify(state))}
  catch{toast('浏览器未允许储存，仅在本次打开时有效')}
@@ -287,15 +287,40 @@ function messages(){
  ${rows.map(o=>listRow(cities[o.place],'order/'+o.id,displayStatus(o)+' · '+info(o)[0],o.date+' · '+o.type)).join('')}
  ${btn('openOrders/0','查看全部订单'+arrow,'refer')}</section>`
 }
+const gem='<svg width="20" height="18" viewBox="0 0 40 34" aria-hidden="true"><path fill="#b5a8ff" d="M8 1h24l8 11-20 22L0 12Z"/><path fill="#7346dd" d="M0 12h40L20 34Z"/><path fill="#eeeaff" d="m8 1 4 11 8-11 8 11 4-11Z"/><path fill="#995cff" d="M12 12h16L20 34Z"/><path fill="#c590ff" d="m20 1 8 11H12Z"/></svg>'
+const coin='<i class="coin">￥</i>'
+const balance=()=>18620+5*state.signs.length
+const signed=()=>state.signs.includes(isoDay())
+const vouchers=[['酒店满 500 减 50',50,14,'酒店'],['机票满 800 减 30',30,30,'机票'],['门票满 100 减 10',10,7,'门票·玩乐'],['酒店满 300 减 20',20,-2,'酒店']]
+const available=v=>shift(state.demoDay,v[2])>=isoDay()
+const couponCount=()=>vouchers.filter(available).length
+const purse=()=>[['现金','0.00','暂无现金记录'],['返现','0.00','暂无返现记录'],['礼品卡','0','还没有添加礼品卡'],['优惠券',couponCount(),'查看旅行优惠']]
+const walletGrid=()=>'<div class="tools totals">'+purse().map(([t,n],i)=>btn(i===3?'coupons':'asset/'+i,'<b>'+n+'</b>'+t)).join('')+'</div>'
+function benefits(page,key){
+ const points=btn('points',coin+' 积分明细 · '+balance()+arrow,'refer')
+ const checkin=btn('sign',signed()?'今日已签到':'签到领 5 积分','primary')
+ if(page==='vip')return header('会员中心')+`<div class="pad"><div class="vipcard">${gem} 钻石贵宾<h2>尊敬的会员</h2>本机会员卡 · 旅行权益</div>
+ <section class="block">${heading('我的权益')}${points}${btn('coupons',svg('Ticket')+' 专享优惠券 · '+couponCount()+' 张'+arrow,'refer')}${btn('marks',svg('Footprints')+' 查看旅行足迹'+arrow,'refer')}</section>
+ <section class="block">${heading('每日签到')}<p>每天签到可积 5 分，已累计签到 ${state.signs.length} 天。</p>${checkin}</section></div>`
+ if(page==='points')return header('我的积分')+`<div class="pad"><div class="vipcard">${coin} 可用积分<h2>${balance()}</h2>${checkin}</div>
+ <section class="block">${heading('积分明细')}${state.signs.map(d=>'<p class="flex">每日签到 '+d+'<b class="push">+5</b></p>').join('')}<p class="flex">初始积分<b class="push">+18620</b></p><small>仅记录本机积分，不可抵扣或兑换。</small></section></div>`
+ if(page==='wallet')return header('我的钱包')+`<div class="pad"><div class="vipcard">我的资产 · 元<h2>¥ 0.00</h2>现金、返现及礼品卡</div>${walletGrid()}<section class="block">${points}${btn('openOrders/0',svg('ReceiptText')+' 全部订单'+arrow,'refer')}<small>资产仅在本机展示，未连接资金账户，不提供收付款服务。</small></section></div>`
+ const expired=key==='expired',list=vouchers.filter(v=>available(v)!==expired)
+ return header('我的优惠券')+`<div class="pad"><div class="chips">${btn('coupons','可用 ('+couponCount()+')',expired?'':'selected')}${btn('coupons/expired','已过期',expired?'selected':'')}</div>
+ ${list.map(([t,n,d,s])=>`<div class="block flex coupon"><strong>¥${n}</strong><div>${t}<br><small>有效期至 ${shift(state.demoDay,d)}</small></div>${expired?'':btn('service/'+s,'去看看','more push')}</div>`).join('')||'<p>暂无优惠券</p>'}<p>仅供本机查看，不能用于真实预订。</p></div>`
+}
 function me(){
- const shortcuts=[['favs','收藏',state.favs.length],['recent','浏览历史',state.recent.length],['plans','手动计划',state.plans.length],['likes','赞过',state.likes.length]]
- const row=(labels,ics,actions)=>'<div class="tools">'+labels.map((x,i)=>btn(actions[i],svg(ics[i],24)+x)).join('')+'</div>'
- return `<div class="member"><div class="flex"><img src="icon180.png?v=210" alt=""><h1>旅行者</h1>${icon('about','Info','关于应用','push')}${icon('preferences','Settings','设置')}</div>
- ${btn('marks','旅行足迹 · 点亮去过的城市'+arrow,'gold')}
- <div class="tools totals">${shortcuts.map(([a,t,n])=>btn(a,'<b>'+n+'</b>'+t)).join('')}</div>
+ const shortcuts=[['favs','收藏',state.favs.length],['recent','浏览历史',state.recent.length],['points','积分',balance()],['coupons','优惠券',couponCount()]]
+ const row=(labels,ics,actions)=>'<div class="tools">'+labels.map((x,i)=>btn(actions[i],svg(ics[i],24)+x,(i===3&&actions[i]==='openOrders/4'&&records().some(reviewable))?'redtip':'')).join('')+'</div>'
+ return `<div class="member"><div class="flex"><span class="avatar">${svg('UserRound',26)}</span><h1>尊敬的会员</h1>
+ <nav class="push">${[['locate','MapPin','出发地'],['sign','CalendarCheck',signed()?'已签':'签到'],['about','Info','关于'],['preferences','Settings','设置']].map(([a,i,t])=>btn(a,svg(i,20)+t)).join('')}</nav></div>
+ ${btn('vip',gem+'钻石贵宾<span>解锁专属旅行权益</span><b class="push">查看权益 ›</b>','vipstrip flex')}
+ <div class="tools totals">${shortcuts.map(([a,t,n])=>btn(a,'<b>'+n+'</b>'+t+(a==='points'&&!signed()?'<i>签到 +5</i>':''))).join('')}</div>
  ${row([...orderTabs.slice(1),'全部订单'],['Wallet','BaggageClaim','RotateCcw','MessageSquareText','ReceiptText'],[1,2,3,4,0].map(x=>'openOrders/'+x))}
- ${row(['我的行程','历史行程','旅行足迹','目的地','全部服务'],['CalendarDays','FileClock','MapPinned','Compass','LayoutGrid'],['when/next','when/past','marks','dest','service/全部服务'])}
- <section class="block">${heading('我的旅行',btn('marks','全部足迹'+arrow,'more'))}<div class="tiles">${[...new Set(visits().map(o=>o.place))].slice(0,3).map(id=>btn('allMemory/'+id,img(cities[id])+'<b>'+cities[id].name+'</b>','tile')).join('')}</div>${btn('addMark',svg('Plus',16)+'添加足迹','more')}</section>
+ ${row(['我的行程','历史行程','手动计划','赞过','全部服务'],['CalendarDays','FileClock','ClipboardList','Heart','LayoutGrid'],['when/next','when/past','plans','likes','service/全部服务'])}
+ <section class="block wallet">${heading('我的钱包',btn('wallet','现金 · 返现 · 礼品卡'+arrow,'more'))}${walletGrid()}</section>
+ <div class="mylinks">${[['marks','Footprints','旅行足迹'],['dest','MapPinned','目的地'],['travel','Images','我的社区']].map(([a,i,t])=>btn(a,t+svg(i,22))).join('')}</div>
+<section class="block">${heading('我的旅行',btn('marks','全部足迹'+arrow,'more'))}<div class="tiles">${[...new Set(visits().map(o=>o.place))].slice(0,3).map(id=>btn('allMemory/'+id,img(cities[id])+'<b>'+cities[id].name+'</b>','tile')).join('')}</div>${btn('addMark',svg('Plus',16)+'添加足迹','more')}</section>
  <section class="block">${heading('我的社区',btn('travel','携程社区'+arrow,'more'))}${feed([cities[1],cities[2]])}</section></div>`
 }
 function slide(n){
@@ -315,7 +340,7 @@ function home(){
  const top=[['酒店','Hotel','酒店'],['攻略/景点','BookOpen','攻略·景点'],['机票','Plane','机票'],['火车票','TrainFront','火车票'],['旅游/定制','Palmtree','旅游']]
  const lower=[['民宿/客栈','House','民宿·客栈'],['门票/玩乐','Ticket','门票·玩乐'],['接送机/包车','CarFront','接送机'],['租车','CarTaxiFront','专车·租车'],['跟团游','Flag','跟团游']]
  const services=list=>list.map(([label,ic,name])=>btn('service/'+name,svg(ic,24)+label)).join('')
- return `<header class="sky flex"><img src="icon180.png?v=210" alt=""><h1>携程旅行</h1>${btn('locate',city().name+svg('ChevronDown',14),'push') }${btn('openOrders/0',svg('ReceiptText',16)+' 我的订单')}</header>
+ return `<header class="sky flex"><img src="icon180.png?v=210" alt=""><h1>携程旅行</h1>${btn('vip',gem+'钻石贵宾','push')}${btn('points',coin+balance())}</header>
  <section class="deck"><div class="majors">${services(top)}</div><div class="minors">${services(lower)}</div>
  ${btn('service/全部服务',svg('BusFront',14)+svg('Ship',14)+svg('Gift',14)+' 更多产品 '+svg('ChevronDown',12),'allproducts')}
  <div class="seek"><div class="flex">${btn('search/home',svg('Search',18)+'<span>目的地/酒店/景点/关键字</span><i>'+svg('Search',18)+'</i>','seekbutton')}${btn('dest',svg('MapPinned',21)+'目的地','atlas')}</div>
@@ -331,6 +356,13 @@ function recordAction(action){
  const [cmd,id,op]=action.split('/')
  const redraw=()=>{offsets[current]=0;render()}
  switch(cmd){
+ case 'sign':
+ if(!signed()){state.signs.unshift(isoDay());save();render(true);toast('签到成功，积分 +5')}
+ else toast('今天已经签到啦')
+ break
+ case 'asset':{
+ const [name,n,t]=purse()[+id];show(name,'<h2>¥ '+n+'</h2><p>'+t+'，仅在本机展示。</p>'+btn('wallet','我的钱包'+arrow,'refer'));break
+ }
  case 'openOrders':openOrders(+id);break
  case 'openHotel':openOrders(0,'酒店');break
  case 'otab':replaceTab(+id);break
@@ -382,7 +414,7 @@ function recordAction(action){
  }
  case 'eraseMark':show('移除手动足迹？',btn('deleteMark/'+id,'确认移除','primary'));break
  case 'deleteMark':state.marks.splice(+id,1);save();render();break
- case 'preferences':show('设置',btn('samples',state.samples?'隐藏预置订单和关联足迹':'显示预置订单和关联足迹','refer')+btn('install','添加到主屏幕'+arrow,'refer')+btn('about','关于应用 · 2.1'+arrow,'refer')+'<p>只影响预置记录的显示，本机添加的行程、订单和足迹将保留。</p>');break
+ case 'preferences':show('设置',btn('samples',state.samples?'隐藏预置订单和关联足迹':'显示预置订单和关联足迹','refer')+btn('install','添加到主屏幕'+arrow,'refer')+btn('about','关于应用 · 2.2'+arrow,'refer')+'<p>只影响预置记录的显示，本机添加的行程、订单和足迹将保留。</p>');break
  case 'samples':state.samples=!state.samples;save();render(true);break
  case 'forget':state.history.splice(+id,1);save();inputQuery('');break
  default:return false
@@ -578,6 +610,7 @@ function render(keep=false){
  if(page==='home')html=home()
  else if(page==='dest')html=destinations()
  else if(page==='travel')html=travel()
+ else if(['vip','points','wallet','coupons'].includes(page))html=benefits(page,key)
  else if(page==='me')html=me()
  else if(page==='trips')html=myTrips()
  else if(page==='marks')html=marks()
@@ -652,7 +685,7 @@ function act(action){
  case 'voice':listen();break
  case 'keyword':inputQuery(decodeURIComponent(value));remember();break
  case 'install':show('添加到主屏幕',navigator.standalone||matchMedia('(display-mode: standalone)').matches?'<p>已经在独立窗口中运行。</p>':'<p>在 iPhone 的 Safari 浏览器中打开此页，轻点分享按钮，选择“添加到主屏幕”，然后轻点“添加”。</p><p>首次从主屏幕打开时请保持联网，等待离线资源准备完成。</p>');break
- case 'about':show('关于应用','<p>2.1 · 独立行程管理工具，参考 flutter_ctrip 独立开发，与携程官方无关联。配图由 AI 生成，价格仅供参考，不提供订票或支付服务。</p><p>行程与收藏保存在本机。清除网站数据将删除记录。语音识别由浏览器提供，可能需要联网。</p><p>'+cacheStatus+'</p>');break
+ case 'about':show('关于应用','<p>2.2 · 独立行程管理工具，参考 flutter_ctrip 独立开发，与携程官方无关联。配图由 AI 生成，价格仅供参考，不提供订票或支付服务。</p><p>行程与收藏保存在本机。清除网站数据将删除记录。语音识别由浏览器提供，可能需要联网。</p><p>'+cacheStatus+'</p>');break
  default:
  if(parts()[0]==='search'&&cmd!=='dest')remember()
  if(cmd==='service')ui.order=value==='特价·爆款'
