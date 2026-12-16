@@ -1,6 +1,6 @@
 // 更新任何资源时同步修改缓存版本。仅缓存应用自身的公开静态资源。
 const prefix='ctrip-study-'
-const version=prefix+'2.0.0'
+const version=prefix+'2.1.0'
 const assets=['index.html','style.css','icons.js','data.js','app.js','manifest.webmanifest',
  ...['hotel.svg','jet.svg','palm.svg','sea.webp','icon180.png','icon192.png','icon512.png',
  ...Array.from({length:9},(_,i)=>i+'.webp')].map(x=>''+x)]
