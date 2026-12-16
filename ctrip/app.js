@@ -10,10 +10,10 @@ const arrow=svg('ChevronRight',16)
 const heading=(title,more='')=>`<div class="heading"><h2>${title}</h2>${more}</div>`
 const header=title=>`<header class="bar">${icon('back','ChevronLeft','返回')}<h1>${esc(title)}</h1><span></span></header>`
 const empty=text=>`<div class="empty">${svg('Luggage',42)}<p>${text}</p>${btn('dest','探索目的地','primary')}</div>`
-const nav=[['home','House','首页'],['dest','MapPin','目的地'],['travel','Camera','旅拍'],['me','UserRound','我的']]
+const nav=[['home','House','首页'],['inbox','MessageCircle','消息'],['travel','Orbit','社区'],['trips','CalendarDays','行程'],['me','UserRound','我的']]
 let saved={}
 try{saved=JSON.parse(localStorage.getItem('ctrip.v1'))||{}}catch{}
-const state=Object.assign({city:0,favs:[],likes:[],recent:[],history:[],plans:[]},saved)
+const state=Object.assign({city:0,favs:[],likes:[],recent:[],history:[],plans:[],samples:true,bookings:[],marks:[],scores:{},changes:{}},saved)
 function save(){
  try{localStorage.setItem('ctrip.v1',JSON.stringify(state))}
  catch{toast('浏览器未允许储存，仅在本次打开时有效')}
@@ -31,7 +31,7 @@ let current=route()
 const parts=()=>current.split('/')
 const city=()=>cities[state.city]
 function go(to){
- if(to===current){window.scrollTo(0,0);return}
+ if(to===current){if(sheet.open)sheet.close();window.scrollTo(0,0);return}
  if(!to.startsWith('search/')) stopVoice()
  offsets[current]=scrollY
  history.pushState({depth:(history.state?.depth||0)+1},'','#'+encodeURI(to))
@@ -47,42 +47,360 @@ window.addEventListener('popstate',()=>{offsets[current]=scrollY;render()})
 function launcher(scope,placeholder){
  return `<div class="launcher">${btn('search/'+scope,svg('Search',18)+`<span>${placeholder}</span>`,'query') }${icon('speak/'+scope,'Mic','语音搜索','mic')}</div>`
 }
-const shortcut=([label,name,color],mini=false)=>btn('service/'+label,
- `<i style="--tone:${color}">${svg(name,mini?23:22)}</i><span>${label}</span>`,mini?'extra':'quick')
+// 本机订单、手动计划和足迹使用不同来源。日历按当地日期推进，跨时区不转换已记录的日期。
+const isoDay=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
+const shift=(day,n)=>{const d=new Date(day+'T12:00:00');d.setDate(d.getDate()+n);return isoDay(d)}
+const nights=(a,b)=>(Date.parse(b)-Date.parse(a))/86400000
+const shortDay=d=>+d.slice(5,7)+'月'+ +d.slice(8)+'日'
+const weekday=d=>'周'+'日一二三四五六'[new Date(d+'T12:00:00').getDay()]
+const orderTabs=['全部','待付款','未出行','退款/售后','待点评']
+const product={酒店:['Hotel','#fa6267'],火车票:['TrainFront','#9176fd'],机票:['Plane','#208afb'],门票:['Ticket','#16baaa']}
+const freshFilters=()=>({valid:false,period:'',start:'',end:'',type:''})
+const view={q:'',filters:freshFilters(),past:false,year:'全部',world:false,hotel:null}
+const options=(list,val)=>list.map(v=>`<option ${v==val?'selected':''}>${esc(v)}</option>`).join('')
+const dateInput=(name,val,min='',max='')=>`<input type="date" name="${name}" value="${val}" min="${min}" max="${max}" required>`
+function examples(day){
+ return [
+ ['T101','火车票',5,2,0,0,73,'','上海虹桥','杭州东','08:26','09:24','G 701 · 二等座'],
+ ['H102','酒店',5,2,2,-1,656],
+ ['P103','门票',5,3,0,-2,68,'pay'],
+ ['H104','酒店',1,22,3,-6,1197,'refund'],
+ ['F105','机票',4,-22,0,-28,590,'','上海虹桥','成都双流','10:40','13:50','CA 602 · 经济舱'],
+ ['H106','酒店',4,-22,3,-30,894],
+ ['P107','门票',2,-72,0,-79,90],
+ ['H108','酒店',6,-395,2,-421,1256],
+ ['H109','酒店',3,-780,1,-790,468]
+ ].map(([id,type,place,start,len,booked,amount,flag='',from,to,depart,arrive,code])=>({
+ id,type,place,date:shift(day,start),end:shift(day,start+len),booked:shift(day,booked),amount,flag,from,to,depart,arrive,code,example:true}))
+}
+if(!state.demoDay){state.demoDay=isoDay();save()}
+function records(){
+ return [...state.bookings,...(state.samples?examples(state.demoDay):[])].map(o=>({...o,
+ flag:state.changes[o.id]??o.flag,score:state.scores[o.id]||0})).sort((a,b)=>b.booked.localeCompare(a.booked))
+}
+const getOrder=id=>records().find(o=>o.id===id)
+function status(o,day=isoDay()){
+ if(o.flag==='refund'||o.flag==='cancel'||(o.flag==='pay'&&o.date<day))return '已取消'
+ if(o.flag==='pay')return '待付款'
+ if(o.end<day)return '已完成'
+ if(o.date<=day)return '出行中'
+ return '未出行'
+}
+const activeOrder=o=>['未出行','出行中'].includes(status(o))
+const reviewable=o=>status(o)==='已完成'&&!o.score
+const displayStatus=o=>status(o)==='未出行'?(o.from?'已出票':'预订成功'):status(o)
+function info(o){
+ const c=cities[o.place],len=nights(o.date,o.end)
+ if(o.from)return [o.from+' → '+o.to,o.date+'　'+o.depart+' – '+o.arrive,o.code]
+ if(o.type==='酒店')return [c.hotel,c.name+' · '+c.spots[0]+'附近',o.date+' 至 '+o.end+' · '+len+'晚'+(o.rooms||1)+'间 · 双人房']
+ return [c.name+' · '+c.spots[0]+'游览票',o.date+' 有效 · 1份','成人票 · 上午场']
+}
+function eligible(o,tab,f=view.filters,q=view.q){
+ const s=status(o)
+ if(![true,s==='待付款',activeOrder(o),o.flag==='refund',reviewable(o)][tab])return false
+ if(f.valid&&['待付款','已取消'].includes(s)||f.type&&o.type!==f.type)return false
+ if(f.start&&o.booked<f.start||f.end&&o.booked>f.end)return false
+ if(f.period==='一年内'&&o.booked<shift(isoDay(),-365))return false
+ if(f.period&&f.period!=='一年内'&&!o.booked.startsWith(f.period))return false
+ return [o.type,o.id,cities[o.place].name,cities[o.place].en,...info(o)].join(' ').toLowerCase().includes(q.trim().toLowerCase())
+}
+function badge(type){
+ const [ic,tone]=product[type]
+ return `<i class="typeicon" style="background:${tone}">${svg(ic,14)}</i>`
+}
+function orderActions(o){
+ const s=status(o),id=o.id
+ if(s==='待付款')return btn('change/'+id+'/cancel','取消订单')+btn('change/'+id+'/confirm','模拟付款','accent')
+ if(activeOrder(o))return btn('change/'+id+'/refund','模拟退订')+btn('trips','查看行程','accent')
+ return (s==='已完成'?btn('rate/'+id,o.score?'我的点评':'点评'):'')+btn('again/'+id,o.from?'查看路线':'再次预订')
+}
+function orderCard(o){
+ const [title,line,sub]=info(o)
+ return `<article class="oc ${status(o)==='已取消'?'void':''}">
+ ${btn('order/'+o.id,`<div class="flex">${badge(o.type)}<b>${o.type}</b><small>模拟</small><span class="push">${displayStatus(o)}</span></div>
+ <div class="ocbody"><b>${title}</b><p>${line}</p><p>${sub}</p><strong>¥${o.amount}</strong>${o.flag==='refund'?'<small>已退款 ¥'+o.amount+'</small>':''}</div>`,'ocopen')}
+ <div class="ocactions">${btn('order/'+o.id,'订单详情'+arrow)}${orderActions(o)}</div></article>`
+}
+function orderResults(tab){
+ const rows=records().filter(o=>eligible(o,tab))
+ return (tab===2?btn('trips',svg('CalendarDays',17)+' 去 <b>行程</b> 看您的旅行安排'+arrow,'refer'):'')+
+ (rows.length?rows.map(orderCard).join(''):`<div class="empty">${svg('ClipboardList',48)}<p>暂无相关订单</p>${btn('resetOrders','查看全部订单','more')}</div>`)
+}
+function orders(tab){
+ const f=view.filters,filtered=Object.values(f).some(Boolean)
+ return `<section class="orders"><div class="ordhead">
+ <div class="flex">${icon('back','ChevronLeft','返回')}<label>${svg('Search',15)}<input id="findOrder" type="search" maxlength="60" value="${esc(view.q)}" placeholder="搜索订单" aria-label="搜索订单"></label>
+ ${btn('filter',svg('Funnel',16)+(f.type?f.type+'订单':filtered?'已筛选':'筛选'),filtered?'accent':'') }${icon('orderMenu','Ellipsis','订单选项')}</div>
+ <div class="otabs">${orderTabs.map((t,i)=>btn('otab/'+i,t,i===tab?'picked':'')).join('')}</div></div>
+ <div id="olist">${orderResults(tab)}</div></section>`
+}
+function filters(){
+ const f=view.filters,year=+isoDay().slice(0,4)
+ const choices=(k,arr)=>arr.map(x=>`<label><input type="radio" name="${k}" value="${x}" ${f[k]===x?'checked':''}><span>${x||'全部'}</span></label>`).join('')
+ show('筛选订单',`<form id="filters"><h3>订单状态</h3><div><label><input type="checkbox" name="valid" ${f.valid?'checked':''}><span>有效</span></label></div>
+ <h3>预订时间</h3><div>${choices('period',['','一年内',...Array.from(new Set(records().map(o=>o.booked.slice(0,4)).concat(String(year))))])}</div>
+ <section><label>起始日期<input type="date" name="start" value="${f.start}"></label><label>截止日期<input type="date" name="end" value="${f.end}"></label></section>
+ <h3>旅行产品</h3><div>${choices('type',['',...Object.keys(product)])}</div><p role="alert"></p>
+ <footer>${btn('filterReset','重置')}<button class="primary">确认</button></footer></form>`)
+ sheet.className='drawer'
+ const form=$('#filters')
+ form.onchange=e=>{
+ const {period,start,end}=form.elements
+ if(e.target.name==='period')start.value=end.value=''
+ if(['start','end'].includes(e.target.name))period.value=''
+ }
+ form.onsubmit=e=>{
+ e.preventDefault()
+ const f=Object.fromEntries(new FormData(form))
+ if(f.start&&f.end&&f.start>f.end){$('#filters p').textContent='截止日期应不早于起始日期';return}
+ view.filters={...freshFilters(),...f};offsets[current]=0;render()
+ }
+}
+function orderDetail(o){
+ if(!o)return header('订单详情')+empty('未找到这笔模拟订单')
+ const [title,sub,line]=info(o)
+ return `<section class="receipt">${header('订单号 '+o.id)}<h1>${displayStatus(o)}</h1>
+ <div class="hint">学习版模拟记录 · 无实际交易，不可作为出行凭证</div>
+ <article>${badge(o.type)} ${o.type}<h2>${title}</h2><p>${sub}</p><p>${line}</p>
+ ${o.rooms?'<p>'+o.guests+' 位成人 · 含双早</p>':''}
+ ${btn('city/'+o.place,cities[o.place].name+'旅行攻略'+arrow,'more')}</article>
+ <article>${heading('费用明细')}<p>预订时间 <b>${o.booked}</b></p><p>订单金额 <b>¥${o.amount}</b></p>${o.flag==='refund'?'<p>已原路退回（模拟）<b>¥'+o.amount+'</b></p>':''}
+ <p>来源 <b>${o.example?'示例记录':'本机模拟预订'}</b></p></article>
+ ${status(o)==='已完成'?btn('allMemory/'+o.place,svg('Footprints')+' 查看旅行记录'+arrow,'refer'):''}
+ <div class="actions">${orderActions(o)}</div></section>`
+}
+function openOrders(tab=0,type=''){
+ view.q='';view.filters={...freshFilters(),type}
+ offsets['orders/'+tab]=0
+ if(parts()[0]==='orders')replaceTab(tab)
+ else go('orders/'+tab)
+}
+function replaceTab(tab){
+ history.replaceState(history.state,'','#orders/'+tab)
+ offsets['orders/'+tab]=0;render()
+}
+function createOrder(place,type,date,end,rooms=1,guests=1){
+ const c=cities[place]
+ if(date<isoDay()||end<date||(type==='酒店'&&end===date))return
+ const amount=type==='酒店'?nights(date,end)*rooms*c.price:68
+ const o={id:'D'+Date.now().toString(36).toUpperCase(),place,type,date,end,rooms:type==='酒店'?rooms:0,guests,amount,booked:isoDay(),flag:'pay'}
+ state.bookings.unshift(o);save();go('order/'+o.id)
+}
+function booking(place,type){
+ const c=cities[place],hotel=type==='酒店',p=view.hotel
+ const preset=hotel&&p?.place===place&&p.date>=isoDay()?p:null
+ const date=preset?.date||isoDay()
+ show('模拟预订',`<form id="book"><h3>${hotel?c.hotel:c.spots[0]+'游览票'}</h3>
+ <label>${hotel?'入住':'游玩'}日期${dateInput('date',date,isoDay())}</label>
+ ${hotel?`<label>离店日期${dateInput('end',preset?.end||shift(date,1),shift(date,1))}</label><label>房间<select name="rooms">${options([1,2,3,4],preset?.rooms||1)}</select>成人<select name="guests">${options([1,2,3,4],preset?.guests||1)}</select></label>`:''}
+ <p>仅生成本机模拟订单，不会扣款或向商家提交。</p><button class="primary"></button></form>`)
+ bindDates($('#book'),hotel,(date,end,rooms,guests)=>createOrder(place,type,date,end,rooms,guests),hotel?c.price:68)
+}
+function bindDates(form,hotel,submit,price){
+ function values(){
+ const {date,end,rooms,guests}=form.elements
+ if(hotel){end.min=shift(date.value||isoDay(),1);if(end.value<end.min)end.value=end.min}
+ return [date.value,end?.value||date.value,Number(rooms?.value||1),Number(guests?.value||1)]
+ }
+ form.onchange=()=>{
+ const [date,end,num]=values(),len=hotel&&date?nights(date,end):1
+ form.querySelector('.primary').textContent=price?'生成待付款订单 · ¥'+len*num*price:'查 询 · 共'+len+'晚'
+ }
+ form.onchange()
+ form.onsubmit=e=>{e.preventDefault();submit(...values())}
+}
+function hotels(){
+ const p=view.hotel||{place:state.city},date=p.date>=isoDay()?p.date:isoDay()
+ return `<section class="hotels"><div>${icon('back','ChevronLeft','返回')}<b>酒店</b>${btn('openHotel','我的订单'+arrow)}</div>
+ <form id="hotel"><h2>酒店查询</h2><label>目的地<select name="city">${options(cities.map(c=>c.name),cities[p.place].name)}</select></label>
+ <div><label>入住${dateInput('date',date,isoDay())}</label><label>离店${dateInput('end',p.end||shift(date,1),shift(date,1))}</label></div>
+ <label>房间<select name="rooms">${options([1,2,3,4],p.rooms||1)}</select>成人<select name="guests">${options([1,2,3,4],p.guests||1)}</select></label>
+ <button class="primary">查询</button></form>
+ ${heading('精选住宿',btn('sort',ui.order?'恢复推荐排序':'价格从低到高','more'))}
+ ${cities.slice().sort((a,b)=>ui.order?a.price-b.price:0).map(c=>listRow(c,'stay/'+c.id,c.hotel,c.name+' · '+c.spots[0]+'附近','<strong class="price">¥'+c.price+'</strong>')).join('')}</section>`
+}
+
+
+function myTrips(){
+ const manual=state.plans.map((p,i)=>({...p,end:p.date,index:i,manual:true,place:+p.id}))
+ const list=[...records().filter(o=>activeOrder(o)||status(o)==='已完成'),...manual]
+ .filter(o=>(o.end<isoDay())===view.past)
+ .sort((a,b)=>(view.past?-1:1)*a.date.localeCompare(b.date))
+ const first=list[0]
+ const card=(o,i)=>{
+ const c=cities[o.place],prior=list[i-1]
+ const nextDay=prior?.date!==o.date
+ const head=nextDay?(o.date.slice(0,4)!==isoDay().slice(0,4)?o.date.slice(0,4)+'年':'')+shortDay(o.date)+' <small>'+weekday(o.date)+'</small>':''
+ const data=o.manual?null:info(o)
+ return `<div class="stop"><h3>${head} <small>· 前往${c.name}</small></h3>
+ <article>${o.manual?`<div class="flex">${svg('NotebookPen',17)}手动计划 · ${esc(o.origin)}出发${icon('remove/'+o.index,'Trash2','移除行程','push')}</div>${listRow(c,o.path,esc(o.name),esc(o.date))}`:
+ `<div class="flex">${badge(o.type)}${o.code||o.type}<small class="push">${o.example?'示例订单':'本机模拟订单'}</small></div>
+ ${o.from?`<div class="rail"><div><b>${o.depart}</b>${o.from}</div><span>${svg('ArrowRight',24)}<br>直达</span><div><b>${o.arrive}</b>${o.to}</div></div>`:
+ `<div class="flex lodging">${img(c)}<div><b>${data[0]}</b><p>${data[2]}</p></div></div>`}
+ <p class="ticketline">${displayStatus(o)}　${o.from?o.code.split(' · ')[1]:data[1]}</p>
+ <div class="triplinks">${btn('order/'+o.id,'查看详情')}${btn('city/'+o.place,'目的地攻略')}</div>`}</article></div>`
+ }
+ return `<div class="tripcover"><nav>${btn('plans',svg('Route',19)+'我的路线') }${btn('marks',svg('MapPinned',19)+'旅行足迹')}${btn('tripMenu',svg('ListFilter',19)+'更多')}</nav>
+ <div class="flex"><h1>我的行程</h1><small class="push">学习版 · 本机记录</small></div>
+ <div class="tripfocus"><div class="flex">${btn('when/next','近期行程',!view.past?'accent':'')}${btn('when/past','历史行程',view.past?'accent':'')}${btn('openOrders/0','全部订单'+arrow,'push')}</div>
+ ${first?listRow(cities[first.place],'city/'+first.place,cities[first.place].name+' · '+cities[first.place].theme,cities[first.place].spots.join(' · ')):'<p>本栏暂无行程</p>'}</div></div>
+ <section class="timeline">${list.map(card).join('')||btn('dest','去探索目的地'+arrow,'more')}</section>${icon('addTrip','Plus','添加行程','addtrip')}`
+}
+// 足迹按到访城市去重，详情保留每一次到访。手动计划不推断为已出行。
+const countries=['中国','中国','中国','中国','中国','中国','日本','法国','泰国']
+function visits(){
+ return [...records().filter(o=>status(o)==='已完成'),...state.marks.map((o,index)=>({...o,index,manual:true}))].sort((a,b)=>b.date.localeCompare(a.date))
+}
+function shownVisits(){
+ return visits().filter(o=>(view.world||o.place<6)&&(view.year==='全部'||o.date.startsWith(view.year)))
+}
+function marks(){
+ const all=visits(),years=['全部',...new Set(all.map(o=>o.date.slice(0,4)))]
+ if(!years.includes(view.year))view.year='全部'
+ const list=shownVisits(),ids=[...new Set(list.map(o=>o.place))]
+ const count=new Set(ids.map(id=>countries[id])).size
+ const points=view.world?[[290,108],[257,190],[212,141],[245,50],[189,91],[278,146],[332,76],[39,55],[194,198]]:[[303,111],[193,199],[56,148],[232,40],[100,91],[267,146]]
+ const pins=ids.map(id=>{const [x,y]=points[id];return btn('memory/'+id,`<i></i>${cities[id].name}`,'pin').replace('class="pin"',`class="pin" style="left:${x/3.6}%;top:${y/2.4}%"`)})
+ return `<section class="marks"><header class="flex">${icon('back','ChevronLeft','返回')}${svg('CircleUserRound',36)}<div><h1>我的旅行足迹</h1><small>${count} 个国家/地区　${ids.length} 个足迹</small></div></header>
+ <div class="constellation"><svg viewBox="0 0 360 240" aria-hidden="true">
+ <defs><pattern id="ocean" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#6ca6ce" opacity=".42"/></pattern></defs>
+ <ellipse cx="180" cy="120" rx="179" ry="112" fill="url(#ocean)" stroke="#275075"/>
+ ${[50,100,145].map(r=>`<ellipse cx="180" cy="120" rx="${r}" ry="112" fill="none" stroke="#244868"/>`).join('')}
+ ${[30,65].map(r=>`<ellipse cx="180" cy="120" rx="179" ry="${r}" fill="none" stroke="#244868"/>`).join('')}
+ <polyline points="${ids.map(i=>points[i].join(',')).join(' ')}" stroke="#61d6ff" stroke-dasharray="4 4" fill="none"/></svg>${pins.join('')}</div>
+ <div class="flex"><div class="modes">${btn('mode/world','世界',view.world?'lit':'')}${btn('mode/cn','中国',!view.world?'lit':'')}</div><small>城市示意图</small>${btn('addMark',svg('CirclePlus',17)+' 添加足迹','push')}</div>
+ <nav>${years.map(y=>btn('year/'+y,y,view.year===y?'yfocus':'')).join('')}</nav>
+ <article><span>我已去过</span><b>${ids.length} 座城市</b><b>${list.length} 条记录</b></article>
+ <div class="tiles">${ids.map(id=>btn('memory/'+id,img(cities[id])+'<b>'+cities[id].name+'</b><small>'+list.find(o=>o.place===id).date.slice(0,4)+'</small>','tile')).join('')}</div>
+ <footer>${list.length?'来自已完成的模拟订单和手动足迹':'本范围还没有足迹'} · 仅保存在本机</footer></section>`
+}
+function memory(id){
+ const c=cities[id],list=shownVisits().filter(o=>o.place===+id)
+ return header(c.name+' · 旅行记录')+`<div class="pad"><img class="memory" src="${c.img}" alt="${c.name}">${heading(view.year+' · '+list.length+' 条记录')}
+ ${list.map(o=>o.manual?`<div class="plan">${listRow(null,'city/'+id,o.date,'手动添加的足迹')}${icon('eraseMark/'+o.index,'Trash2','移除足迹')}</div>`:listRow(null,'order/'+o.id,info(o)[0],o.date+' · '+o.type+' · 已完成')).join('')}
+ ${btn('city/'+id,'重温目的地'+arrow,'refer')}</div>`
+}
+function messages(){
+ const rows=records().filter(o=>status(o)!=='已完成')
+ return header('消息').replace(icon('back','ChevronLeft','返回'),'<span></span>')+`<section class="pad"><div class="hint">订单与出行提醒 · 本机模拟</div>
+ ${listRow(null,'trips','我的行程','共 '+state.plans.length+' 条手动计划')}
+ ${rows.map(o=>listRow(cities[o.place],'order/'+o.id,displayStatus(o)+' · '+info(o)[0],o.date+' · '+o.type)).join('')}
+ ${btn('openOrders/0','查看全部订单'+arrow,'refer')}</section>`
+}
+function me(){
+ const shortcuts=[['favs','收藏',state.favs.length],['recent','浏览历史',state.recent.length],['plans','手动计划',state.plans.length],['likes','赞过',state.likes.length]]
+ const row=(labels,ics,actions)=>'<div class="tools">'+labels.map((x,i)=>btn(actions[i],svg(ics[i],24)+x)).join('')+'</div>'
+ return `<div class="member"><div class="flex"><img src="icon180.png" alt=""><h1>旅行者</h1><small>非官方学习版</small>${icon('about','Info','关于学习版','push')}${icon('preferences','Settings','设置')}</div>
+ ${btn('marks','旅行足迹 · 点亮去过的城市'+arrow,'gold')}
+ <div class="tools totals">${shortcuts.map(([a,t,n])=>btn(a,'<b>'+n+'</b>'+t)).join('')}</div>
+ ${row([...orderTabs.slice(1),'全部订单'],['Wallet','BaggageClaim','RotateCcw','MessageSquareText','ReceiptText'],[1,2,3,4,0].map(x=>'openOrders/'+x))}
+ ${row(['我的行程','历史行程','旅行足迹','目的地','全部服务'],['CalendarDays','FileClock','MapPinned','Compass','LayoutGrid'],['when/next','when/past','marks','dest','service/全部服务'])}
+ <section class="block">${heading('我的旅行',btn('marks','全部足迹'+arrow,'more'))}<div class="tiles">${[...new Set(visits().map(o=>o.place))].slice(0,3).map(id=>btn('allMemory/'+id,img(cities[id])+'<b>'+cities[id].name+'</b>','tile')).join('')}</div>${btn('addMark',svg('Plus',16)+'添加足迹','more')}</section>
+ <section class="block">${heading('我的社区',btn('travel','携程社区'+arrow,'more'))}${feed([cities[1],cities[2]])}</section></div>`
+}
+function slide(n){
+ ui.slide=(n+slides.length)%slides.length
+ document.querySelectorAll('.slide').forEach((el,i)=>{
+ el.classList.toggle('active',i===ui.slide)
+ el.tabIndex=i===ui.slide?0:-1
+ el.setAttribute('aria-hidden',i!==ui.slide)
+ })
+ document.querySelectorAll('.dots button').forEach((el,i)=>el.classList.toggle('on',i===ui.slide))
+}
 function home(){
  const hero=slides.map(([id,title,tag,src],i)=>btn('city/'+id,
   `<img alt="" src="${src}"><div class="slogan"><strong>${title}</strong><span>${tag}</span></div>`,'slide'+(i===ui.slide?' active':''))).join('')
  const dots=slides.map((_,i)=>btn('slide/'+i,'',i===ui.slide?'on':'','第'+(i+1)+'张')).join('')
- const rows=grid.map((row,i)=>`<div class="row r${i}">${row.map((x,j)=>btn('service/'+x,x+(i===0&&j===2?'<em>限时抢</em>':''))).join('')}</div>`).join('')
- const offers=[1,2,0].map((id,i)=>{
-  const c=cities[id]
-  return btn('stay/'+id,`<div>${img(c)}<small>${['海景房','人气民宿','城市精选'][i]}</small></div><b>${c.hotel}</b><span class="price"><small>¥</small>${c.price}<small> 起</small></span>`,'offer')
- }).join('')
- return `<div class="home">
- <header class="top">${btn('locate',city().name+svg('ChevronDown',15),'location') }
- ${launcher('home','搜索目的地 / 酒店 / 景点') }${icon('inbox','MessageCircle','消息','message')}</header>
- <section class="hero" aria-label="目的地推荐">${hero}<div class="dots">${dots}</div></section>
- <div class="homebody"><div class="services">
- <section class="shortcuts">${quick.map(x=>shortcut(x)).join('')}</section>
- <section class="matrix">${rows}</section>
- <section class="extras">${extras.map(x=>shortcut(x,true)).join('')}</section></div>
- <section class="block deals">${heading('<i>特卖汇</i><span class="dealmark">每日精选</span>',btn('service/特价·爆款','更多特惠'+arrow,'more'))}
- <div class="offers">${offers}</div></section>
- <section class="block picks">${heading('热门目的地',btn('dest','查看全部'+arrow,'more'))}
- <div class="tiles">${[4,5,3,8,6,7].map(id=>tile(cities[id])).join('')}</div></section>
- <section class="stories">${heading('旅拍精选',btn('travel','更多旅拍'+arrow,'more'))}${feed([cities[2],cities[6],cities[4],cities[0]])}</section>
- </div><footer>携程旅行 · 非官方学习版　价格为示例</footer></div>`
+
+ const top=[['酒店','Hotel','酒店'],['攻略/景点','BookOpen','攻略·景点'],['机票','Plane','机票'],['火车票','TrainFront','火车票'],['旅游/定制','Palmtree','旅游']]
+ const lower=[['民宿/客栈','House','民宿·客栈'],['门票/玩乐','Ticket','门票·玩乐'],['接送机/包车','CarFront','接送机'],['租车','CarTaxiFront','专车·租车'],['跟团游','Flag','跟团游']]
+ const services=list=>list.map(([label,ic,name])=>btn('service/'+name,svg(ic,24)+label)).join('')
+ return `<header class="sky flex"><img src="icon180.png" alt=""><h1>携程学习版</h1>${btn('locate',city().name+svg('ChevronDown',14),'push') }${btn('openOrders/0',svg('ReceiptText',16)+' 我的订单')}</header>
+ <section class="deck"><div class="majors">${services(top)}</div><div class="minors">${services(lower)}</div>
+ ${btn('service/全部服务',svg('BusFront',14)+svg('Ship',14)+svg('Gift',14)+' 更多产品 '+svg('ChevronDown',12),'allproducts')}
+ <div class="seek"><div class="flex">${btn('search/home',svg('Search',18)+'<span>目的地/酒店/景点/关键字</span><i>'+svg('Search',18)+'</i>','seekbutton')}${btn('dest',svg('MapPinned',21)+'目的地','atlas')}</div>
+ <div class="suggest">${[1,2,0,3,5,4,8,6,7].map(id=>btn('city/'+id,cities[id].name)).join('')}</div></div></section>
+ <div class="startfeed"><nav>${[['特价精选','BadgePercent','service/特价·爆款'],['门票玩乐','Ticket','service/门票·玩乐'],['行程规划','Route','trips'],['旅行足迹','Footprints','marks'],['全部订单','ReceiptText','openOrders/0']].map(([t,i,a])=>btn(a,t+svg(i,22))).join('')}</nav>
+ ${feed([cities[1],cities[2],cities[0],cities[6],cities[3],cities[4]],`<section class="hero" aria-label="目的地推荐">${hero}<div class="dots">${dots}</div></section>`)}
+ ${btn('travel','去社区看更多旅拍'+arrow,'refer')}<footer>非官方学习版 · 价格和订单为模拟数据</footer></div>
+ ${btn('speak/home',svg('Mic',20)+' 语音搜索','talk')}`
 }
+
+
+function recordAction(action){
+ const [cmd,id,op]=action.split('/')
+ const redraw=()=>{offsets[current]=0;render()}
+ switch(cmd){
+ case 'openOrders':openOrders(+id);break
+ case 'openHotel':openOrders(0,'酒店');break
+ case 'otab':replaceTab(+id);break
+ case 'resetOrders':openOrders();break
+ case 'filter':filters();break
+ case 'filterReset':{
+ const f=$('#filters').elements
+ f.period.value=f.type.value=f.start.value=f.end.value='';f.valid.checked=false;$('#filters p').textContent='';break
+ }
+ case 'orderMenu':show('订单选项',btn('resetOrders','清除筛选与搜索','refer')+btn('trips','我的行程','refer')+btn('preferences','模拟数据设置','refer'));break
+ case 'book':booking(+id,op);break
+ case 'again':{
+ const o=getOrder(id)
+ if(o.from)go('service/'+o.type)
+ else booking(o.place,o.type)
+ break
+ }
+ case 'change':{
+ const o=getOrder(id),label={refund:'模拟退订',cancel:'取消订单',confirm:'模拟付款'}[op]
+ show(label,`<p>${info(o)[0]} · ¥${o.amount}</p><p>只更改本机模拟记录，没有真实交易。</p>${btn('apply/'+id+'/'+op,'确认'+label,'primary')}`);break
+ }
+ case 'apply':{
+ const o=getOrder(id)
+ if(!o||(op==='refund'?!activeOrder(o):status(o)!=='待付款')){render();break}
+ state.changes[id]=op==='confirm'?'':op;save();render(true);toast(op==='confirm'?'已模拟付款，已加入行程':'已取消模拟订单');break
+ }
+ case 'rate':{
+ const o=getOrder(id)
+ show('我的点评',`<p>${info(o)[0]}</p><div class="stars">${[1,2,3,4,5].map(x=>btn('score/'+id+'/'+x,svg('Star',30),x<=o.score?'starred':'',x+'星')).join('')}</div><p>点选星级后保存在本机，不会公开发布。</p>`);break
+ }
+ case 'score':state.scores[id]=+op;save();render(true);toast('已保存 '+op+' 星点评');break
+ case 'tripMenu':show('更多',btn('marks',svg('MapPinned')+' 旅行足迹'+arrow,'refer')+btn('openOrders/0',svg('ReceiptText')+' 全部订单'+arrow,'refer')+btn('when/past',svg('FileClock')+' 历史行程'+arrow,'refer'));sheet.className='drawer';break
+ case 'when':view.past=id==='past';offsets.trips=0;if(current==='trips')render();else go('trips');break
+ case 'addTrip':show('添加行程',btn('dest','选择目的地，加入手动计划'+arrow,'refer')+btn('service/酒店','模拟预订酒店'+arrow,'refer')+btn('addMark','补记过去的足迹'+arrow,'refer'));break
+ case 'allMemory':view.world=true;view.year='全部';go('memory/'+id);break
+ case 'year':view.year=id;render(true);break
+ case 'mode':view.world=id==='world';render(true);break
+ case 'addMark':{
+ show('添加足迹',`<form id="mark"><label>到访城市<select name="place">${options(cities.map(c=>c.name),city().name)}</select></label><label>到访日期${dateInput('date',isoDay(),'1900-01-01',isoDay())}</label><p>仅保存在本机，同一天同一城市仅需添加一次。</p><button class="primary">保存足迹</button></form>`)
+ $('#mark').onsubmit=e=>{
+ e.preventDefault();const place=e.target.elements.place.selectedIndex,date=e.target.elements.date.value
+ if(date>isoDay())return
+ const exists=visits().some(o=>o.place===place&&o.date===date)
+ if(!exists){state.marks.unshift({place,date});save()}
+ view.year='全部';view.world=place>=6
+ if(current==='marks')redraw();else go('marks')
+ toast(exists?'已有这条足迹':'已保存足迹')
+ };break
+ }
+ case 'eraseMark':show('移除手动足迹？',btn('deleteMark/'+id,'确认移除','primary'));break
+ case 'deleteMark':state.marks.splice(+id,1);save();render();break
+ case 'preferences':show('学习版设置',btn('samples',state.samples?'隐藏示例订单和关联足迹':'显示示例订单和关联足迹','refer')+btn('install','添加到主屏幕'+arrow,'refer')+btn('about','关于学习版 · 2.0'+arrow,'refer')+'<p>只影响预置记录的显示，本机添加的行程、订单和足迹将保留。</p>');break
+ case 'samples':state.samples=!state.samples;save();render(true);break
+ case 'forget':state.history.splice(+id,1);save();inputQuery('');break
+ default:return false
+ }
+ return true
+}
+
+
 function tile(c){return btn('city/'+c.id,img(c)+`<b>${c.name}</b>`,'tile')}
 function destinations(){
  const ids=regions[ui.region]
- return `<div class="subtop"><h1>目的地</h1>${launcher('dest','城市 / 景点 / 玩法')}</div>
+ return `<div class="subtop">${icon('back','ChevronLeft','返回')}<h1>目的地</h1>${launcher('dest','城市 / 景点 / 玩法')}</div>
  <div class="dest"><aside>${Object.keys(regions).map(k=>btn('region/'+k,k,k===ui.region?'selected':'')).join('')}</aside>
  <div class="places">${heading(ui.region)}<div class="tiles">${ids.map(i=>tile(cities[i])).join('')}</div>
  ${heading('人气玩法')}${ids.slice(0,3).map(id=>listRow(cities[id],'city/'+id,cities[id].name+'一日游',cities[id].spots.join(' · '))).join('')}</div></div>`
 }
-function feed(list){
- return `<div class="feed">${[0,1].map(col=>'<div>'+list.filter((_,i)=>i%2===col).map((c,j)=>{
+function feed(list,promo=''){
+ return `<div class="feed">${[0,1].map(col=>'<div>'+(col===0?promo:'')+list.filter((_,i)=>i%2===col).map((c,j)=>{
  const liked=state.likes.includes(c.id)
  return `<article>${btn('post/'+c.id,`<div class="photo">${img(c)}<span>${svg('MapPin',13)}${c.name}</span></div><b>${c.title}</b>`,'story shape'+((j+col)%2))}
  <div class="byline"><span>${c.author}</span>${btn('like/'+c.id,svg('Heart',16)+(64+c.id*37+Number(liked)),'like'+(liked?' liked':''),liked?'取消点赞':'点赞')}</div></article>`
@@ -90,17 +408,12 @@ function feed(list){
 }
 function travel(){
  const list=[2,4,1,6,0,5,3,8,7].map(i=>cities[i]).filter(c=>ui.topic==='推荐'||ui.topic===c.tag||(ui.topic==='国内'&&c.id<6)||(ui.topic==='海外'&&c.id>=6))
- return `<div class="travelhead"><div class="subtop"><h1>旅拍</h1>${launcher('travel','搜索旅拍、地点、作者')}</div>
+ return `<div class="travelhead"><div class="subtop"><h1>社区</h1>${launcher('travel','搜索旅拍、地点、作者')}</div>
  <div class="topics">${topics.map(t=>btn('topic/'+t,t,ui.topic===t?'chosen':'')).join('')}</div></div>
  <div class="pad" id="photos">${feed(list.slice(0,ui.limit))}${list.length>ui.limit?btn('load','加载更多旅拍','load'):'<footer>已看完本栏旅拍</footer>'}</div>`
 }
 function listRow(c,to,title,sub,tail=arrow){
  return btn(to,`${c?img(c):''}<span><b>${title}</b><small>${sub}</small></span>${tail}`,'listrow')
-}
-function me(){
- const menu=[['plans','CalendarDays','我的行程',state.plans.length],['favs','Star','我的收藏',state.favs.length],['recent','Clock3','浏览历史',state.recent.length],['likes','Heart','赞过的旅拍',state.likes.length],['install','ArrowUpFromLine','添加到主屏幕',''],['about','Info','关于学习版','']]
- return `<div class="profile">${svg('CircleUserRound',66)}<div><h1>旅行者</h1><p>${city().name}出发 · 本机记录</p></div></div>
- <section class="block menu">${menu.map(([to,ic,label,num])=>btn(to,svg(ic)+label+'<small>'+num+'</small>'+arrow)).join('')}</section><footer>携程旅行 · 非官方学习版</footer>`
 }
 function collection(key){
  const name={favs:'我的收藏',recent:'浏览历史',plans:'我的行程',likes:'赞过的旅拍'}[key]
@@ -137,7 +450,7 @@ function results(scope,q){
  if(!q.trim()){
  const popular={home:['三亚','酒店','大理','故宫','亚龙湾','西湖'],dest:['一日游','上海','成都','洱海','京都','巴黎'],travel:['海岛','成都','夜景','洱海','亲子','自然']}[scope]
  const chips=items=>`<div class="chips">${items.map(x=>btn('keyword/'+encodeURIComponent(x),esc(x))).join('')}</div>`
- return (state.history.length?heading('搜索历史',icon('clearHistory','Trash2','清空搜索历史'))+chips(state.history):'')+heading(scope==='travel'?'热门旅拍标签':'热门搜索')+chips(popular)
+ return (state.history.length?heading('搜索历史',icon('clearHistory','Trash2','清空搜索历史'))+'<div class="chips">'+state.history.map((q,i)=>'<span>'+btn('keyword/'+encodeURIComponent(q),esc(q))+btn('forget/'+i,svg('X',14),'','删除这条搜索历史')+'</span>').join('')+'</div>':'')+heading(scope==='travel'?'热门旅拍标签':'热门搜索')+chips(popular)
  }
  const list=matches(scope,q)
  return list.length?list.map(([path,title,sub,c])=>listRow(c,path,title,sub)).join(''):empty('未找到相关内容，试试其他关键词')
@@ -149,7 +462,7 @@ function search(scope){
 }
 function remember(){
  const q=$('input[type=search]')?.value.trim()
- if(q){state.history=[q,...state.history.filter(x=>x!==q)].slice(0,8);save()}
+ if(q&&matches(parts()[1],q).length){state.history=[q,...state.history.filter(x=>x!==q)].slice(0,8);save()}
 }
 function stopVoice(){const old=rec;rec=null;old?.abort()}
 function listen(){
@@ -176,6 +489,7 @@ function inputQuery(q){
  window.scrollTo(0,0)
 }
 function service(name){
+ if(name==='酒店')return hotels()
  if(name==='全部服务')return header(name)+`<section class="pad servicesList">${categories.slice(0,-1).map(x=>btn('service/'+x,x)).join('')}</section>`
  const stay=['酒店','特价·爆款','民宿·客栈'].includes(name)
  const rides=['机票','火车票','高铁游','汽车·船票','接送机','专车·租车'].includes(name)
@@ -213,9 +527,10 @@ function detail(type,id,serviceName){
  </section>
  <div class="actions">${btn('fav',svg('Star',20)+(fav?'已收藏':'收藏'),fav?'starred':'')}
  ${post?btn('like/'+id,svg('Heart',20)+(liked?'已赞':'点赞'),liked?'liked':''):''}
- ${btn('plan','加入行程','primary')}</div></div>`
+ ${btn('plan','加入行程',stay||serviceName==='门票·玩乐'?'':'primary')}${stay||serviceName==='门票·玩乐'?btn('book/'+id+'/'+(stay?'酒店':'门票'),'模拟预订','primary'):''}</div></div>`
 }
 function show(title,html){
+ sheet.className=''
  sheet.innerHTML=heading(title,icon('close','X','关闭'))+html
  sheet.showModal()
 }
@@ -237,15 +552,6 @@ function plan(){
  }
 }
 
-function slide(n){
- ui.slide=(n+slides.length)%slides.length
- document.querySelectorAll('.slide').forEach((el,i)=>{
- el.classList.toggle('active',i===ui.slide)
- el.tabIndex=i===ui.slide?0:-1
- el.setAttribute('aria-hidden',i!==ui.slide)
- })
- document.querySelectorAll('.dots button').forEach((el,i)=>el.classList.toggle('on',i===ui.slide))
-}
 function swipe(node,fn){
  let x,y
  node.addEventListener('touchstart',e=>{
@@ -256,19 +562,11 @@ function swipe(node,fn){
  if(x>22&&Math.abs(dx)>45&&Math.abs(dx)>1.4*Math.abs(e.changedTouches[0].clientY-y))fn(dx<0?1:-1)
  },{passive:true})
 }
-function onScroll(){
- const bar=$('.top')
- if(bar){
- bar.style.setProperty('--fade',Math.max(0,Math.min(scrollY/100,1)))
- bar.classList.toggle('opaque',scrollY>50)
- }
-}
-window.addEventListener('scroll',onScroll,{passive:true})
 function render(keep=false){
  const y=keep?scrollY:0
  stopVoice()
  if(sheet.open)sheet.close()
- clearInterval(rotator)
+
  current=route()
  const [page,key,category]=parts()
  const main=nav.some(([id])=>id===current)
@@ -281,20 +579,35 @@ function render(keep=false){
  else if(page==='dest')html=destinations()
  else if(page==='travel')html=travel()
  else if(page==='me')html=me()
+ else if(page==='trips')html=myTrips()
+ else if(page==='marks')html=marks()
+ else if(page==='memory'&&cities.some(c=>String(c.id)===key))html=memory(key)
+ else if(page==='orders'&&/^[0-4]$/.test(key))html=orders(+key)
+ else if(page==='order')html=orderDetail(getOrder(key))
+ else if(page==='inbox')html=messages()
  else if(['plans','likes','recent','favs'].includes(page))html=collection(page)
  else if(page==='service'&&categories.includes(key))html=service(key)
  else if(page==='search'&&['home','dest','travel'].includes(key))html=search(key)
  else if(['city','post','stay'].includes(page)&&cities.some(c=>String(c.id)===key)&&(!category||categories.includes(category)))html=detail(page,key,category)
  else html=header('页面未找到')+empty('此页面暂时无法访问')
+ clearInterval(rotator)
  app.innerHTML=html
- if(page==='home'){
+ if(current==='home'){
  slide(ui.slide)
  swipe($('.hero'),delta=>slide(ui.slide+delta))
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)rotator=setInterval(()=>{
- if(!document.hidden&&!sheet.open&&scrollY<30&&!$('.hero').matches(':focus-within,:hover'))slide(ui.slide+1)
+ if(!document.hidden&&!sheet.open&&scrollY<520&&!$('.hero').matches(':focus-within,:hover'))slide(ui.slide+1)
  },7200)
  }
- if(page==='travel'){
+
+ if(page==='service'&&key==='酒店'){
+ const form=$('#hotel')
+ bindDates(form,true,(date,end,rooms,guests)=>{
+ const place=form.elements.city.selectedIndex
+ view.hotel={place,date,end,rooms,guests};go('stay/'+place)
+ })
+ }
+ if(current==='travel'){
  const active=$('.topics .chosen')
  active.parentNode.scrollLeft=active.offsetLeft-90
  swipe($('#photos'),delta=>{
@@ -303,7 +616,7 @@ function render(keep=false){
  })
  }
  window.scrollTo(0,keep?y:offsets[current]||0)
- onScroll()
+
 }
 function toggle(list,value){
  const i=list.indexOf(value)
@@ -312,11 +625,14 @@ function toggle(list,value){
  save();render(true)
 }
 function act(action){
+ if(recordAction(action))return
+ if(action==='trips'&&parts()[0]!=='trips'){view.past=false;offsets.trips=0}
  const [cmd,value]=action.split('/')
  switch(cmd){
  case 'back':back();break
- case 'close':sheet.close();break
  case 'slide':slide(+value);break
+ case 'close':sheet.close();break
+
  case 'locate':show('选择出发城市','<div class="chips">'+cities.map(c=>btn('from/'+c.id,c.name,c.id===state.city?'selected':'')).join('')+'</div>');break
  case 'from':state.city=+value;save();render(true);break
  case 'region':ui.region=value;offsets.dest=0;render();break
@@ -335,11 +651,10 @@ function act(action){
  case 'speak':queries[value]='';go('search/'+value);listen();break
  case 'voice':listen();break
  case 'keyword':inputQuery(decodeURIComponent(value));remember();break
- case 'inbox':show('消息',state.plans.length?btn('plans','查看保存在本机的 '+state.plans.length+' 条行程'+arrow,'more'):'<p>暂无行程消息。添加行程后可在这里查看。</p>');break
  case 'install':show('添加到主屏幕',navigator.standalone||matchMedia('(display-mode: standalone)').matches?'<p>已经在独立窗口中运行。</p>':'<p>在 iPhone 的 Safari 浏览器中打开此页，轻点分享按钮，选择“添加到主屏幕”，然后轻点“添加”。</p><p>首次从主屏幕打开时请保持联网，等待离线资源准备完成。</p>');break
- case 'about':show('关于学习版','<p>参考 flutter_ctrip 独立实现的非官方学习项目。配图由 AI 生成，内容和价格为示例，无法预订或付款。</p><p>行程与收藏保存在本机。清除网站数据将删除记录。语音识别由浏览器提供，可能需要联网。</p><p>'+cacheStatus+'</p>');break
+ case 'about':show('关于学习版','<p>2.0 · 参考 flutter_ctrip 独立实现的非官方学习项目。配图由 AI 生成，内容和价格为示例，不提供真实预订或付款。</p><p>行程与收藏保存在本机。清除网站数据将删除记录。语音识别由浏览器提供，可能需要联网。</p><p>'+cacheStatus+'</p>');break
  default:
- if(parts()[0]==='search')remember()
+ if(parts()[0]==='search'&&cmd!=='dest')remember()
  if(cmd==='service')ui.order=value==='特价·爆款'
  go(action)
  }
@@ -347,20 +662,26 @@ function act(action){
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-do]')
  if(b)act(b.dataset.do)
- if(e.target===sheet&&e.clientY<sheet.getBoundingClientRect().top)sheet.close()
+ if(e.target===sheet&&(e.clientY<sheet.getBoundingClientRect().top||e.clientX<sheet.getBoundingClientRect().left))sheet.close()
 })
 document.addEventListener('input',e=>{
- if(e.target.type==='search'&&!e.isComposing)inputQuery(e.target.value)
+ if(e.target.id==='findOrder'){
+ view.q=e.target.value;$('#olist').innerHTML=orderResults(+parts()[1]);window.scrollTo(0,0)
+ }else if(e.target.type==='search'&&!e.isComposing)inputQuery(e.target.value)
 })
-document.addEventListener('compositionend',e=>{if(e.target.type==='search')inputQuery(e.target.value)})
+document.addEventListener('compositionend',e=>{if(e.target.type==='search'&&e.target.id!=='findOrder')inputQuery(e.target.value)})
 document.addEventListener('submit',e=>{
  if(e.target.matches('.searchbar')){e.preventDefault();remember();e.target.querySelector('input').blur()}
 })
+let lastDay=isoDay()
 let cacheStatus='当前环境不支持离线缓存'
 render()
 if('serviceWorker' in navigator && window.isSecureContext && location.protocol!=='file:'){
  cacheStatus='正在准备离线资源'
  navigator.serviceWorker.register('./sw.js').then(reg=>{
+ document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden){reg.update().catch(()=>{});if(!sheet.open&&isoDay()!==lastDay){lastDay=isoDay();render(true)}}
+ })
  const worker=reg.installing
  worker?.addEventListener('statechange',()=>{
  if(worker.state==='redundant'&&!reg.active)cacheStatus='离线资源未准备好，请联网重试'
