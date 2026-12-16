@@ -1,82 +1,104 @@
 <!doctype html>
 <html lang="zh-CN">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" href="./favicon.ico" />
-    <meta name="referrer" content="no-referrer" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0,user-scalable=no"
-      id="viewport"
-    />
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <meta name="referrer" content="no-referrer">
+    <meta name="theme-color" content="#102825">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <title>潮汐 · 短视频学习版</title>
-    <meta name="theme-color" content="#161622" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
-    <meta name="apple-mobile-web-app-title" content="潮汐学习版" />
-    <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="./icon180.png" />
-    <link rel="stylesheet" href="./pwa.css" />
+    <link rel="icon" href="./icon192.png">
+    <link rel="apple-touch-icon" href="./icon180.png">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="stylesheet" href="./pwa.css">
     <script defer src="./pwa.js"></script>
-<script src="./runtime/vue.runtime.global.prod.min.js"></script>
-<script src="./runtime/vue-router.global.prod.min.js"></script>
-<script src="./runtime/index.iife.min.js"></script>
-<script src="./runtime/mock-min.js"></script>
-    <!--    <script crossorigin="anonymous"-->
-    <!--            integrity="sha512-KkkY/3auRhaXDFzFMpwtZ+BrS8EBQ+GfiBxdJ9jGMi6Gg74/sYbq/IZpY593pkNjTmbeRfBwjpZo+7gcpH45Ww=="-->
-    <!--            src="https://lib.baomitu.com/eruda/3.0.1/eruda.min.js"></script>-->
-    <!--      <script>eruda.init();</script>-->
-    <!--    <script>-->
-    <!--      var _hmt = _hmt || []-->
-    <!--      ;(function () {-->
-    <!--        var hm = document.createElement('script')-->
-    <!--        hm.src = 'https://hm.baidu.com/hm.js?6f910830f5a7d8b5f7e75d8d67458a7a'-->
-    <!--        var s = document.getElementsByTagName('script')[0]-->
-    <!--        s.parentNode.insertBefore(hm, s)-->
-    <!--      })()-->
-    <!--    </script>-->
-    <style>
-      ::-webkit-scrollbar {
-        display: none; /* Chrome Safari */
-      }
-
-      .fade-in {
-        animation: fade-in 0.3s;
-      }
-
-      .fade-out {
-        animation: fade-out 0.4s;
-      }
-
-      @keyframes fade-in {
-        from {
-          opacity: 0;
-        }
-        to {
-          opacity: 1;
-        }
-      }
-
-      @keyframes fade-out {
-        from {
-          opacity: 1;
-        }
-        to {
-          opacity: 0;
-          display: none;
-        }
-      }
-    </style>
-    <script type="module" crossorigin src="./js/index-CIaIi-OK.js"></script>
-    <link rel="modulepreload" crossorigin href="./js/vendor-Cdi_C93N.js">
-    <link rel="modulepreload" crossorigin href="./js/common-BoydyOIi.js">
-    <link rel="modulepreload" crossorigin href="./js/other-CXqOELTf.js">
-    <link rel="stylesheet" crossorigin href="./assets/common-iGN2VLPy.css">
-    <link rel="stylesheet" crossorigin href="./assets/other-CJsH0pfG.css">
-    <link rel="stylesheet" crossorigin href="./assets/index-B92nL_wr.css">
-  </head>
-  <body>
-    <div id="app"></div>
-    <span class="pwa-mark">学习版</span>
-  </body>
+    <script type="module" src="./feed.js"></script>
+</head>
+<body class="tide">
+<main id="tide-app">
+    <header class="tide-header">
+        <div class="brand"><img src="./icon192.png" width="36" height="36" alt="">
+            <div><strong>潮汐</strong><small>短视频学习版</small></div>
+        </div>
+        <button class="search-trigger" data-action="search">搜索作品<span aria-hidden="true"> ↗</span></button>
+    </header>
+    <section class="viewer" aria-label="作品播放器">
+        <div class="stage">
+            <div id="media"></div>
+            <button class="media-touch" data-action="play" aria-label="播放"></button>
+            <span class="media-tag" id="work-type" hidden></span>
+            <button class="sound" data-action="sound" aria-pressed="false" hidden>开启声音</button>
+            <div class="media-status" id="media-status" role="status">正在载入作品…</div>
+            <button class="media-retry" data-action="retry" hidden>重试播放</button>
+            <div class="gallery-controls" hidden>
+                <button data-action="photo-prev" aria-label="上一张">‹</button>
+                <span id="photo-position"></span>
+                <button data-action="photo-next" aria-label="下一张">›</button>
+            </div>
+            <input class="timeline" aria-label="播放进度" type="range" min="0" max="1000" value="0" hidden>
+        </div>
+        <div class="work-info">
+            <div class="work-heading">
+                <strong id="author-name"></strong>
+                <span id="work-position"></span>
+            </div>
+            <p id="caption"></p>
+            <button class="more-caption" data-action="caption" aria-expanded="false" hidden>展开全文</button>
+            <div class="work-actions" aria-label="作品互动">
+                <button data-action="like" aria-pressed="false"><span aria-hidden="true">♡</span> <span id="like-count">喜欢</span></button>
+                <button data-action="comments">评论</button>
+                <button data-action="save" aria-pressed="false"><span aria-hidden="true">☆</span> <span id="save-label">收藏</span></button>
+                <button data-action="share">分享</button>
+            </div>
+        </div>
+    </section>
+    <nav class="feed-nav" aria-label="浏览作品">
+        <button data-action="recommend">推荐</button>
+        <button data-action="saved">我的收藏</button>
+        <a href="./archive.html">原版页面</a>
+        <div class="stepper">
+            <button data-action="prev" aria-label="上一作品">↑</button>
+            <button data-action="next" aria-label="下一作品">↓</button>
+        </div>
+    </nav>
+    <dialog id="feed-search" class="search-panel" aria-label="搜索作品">
+        <form class="search-form" role="search">
+            <button type="button" data-action="back" aria-label="返回">‹</button>
+            <input id="query" type="search" aria-label="搜索关键词" placeholder="搜标题、话题、作者" maxlength="80">
+            <button type="submit">搜索</button>
+        </form>
+        <div class="search-content">
+            <section class="search-start">
+                <div class="recent-heading"><h2>最近搜索</h2><button data-action="clear-search">清空</button></div>
+                <div class="recent-tags" id="search-history"></div>
+                <h2>试着搜索</h2>
+                <div class="recent-tags" id="suggestions"></div>
+            </section>
+            <section class="search-results" hidden>
+                <div class="filters" role="group" aria-label="作品类型">
+                    <button data-action="filter" data-value="all" aria-pressed="true">全部</button>
+                    <button data-action="filter" data-value="video" aria-pressed="false">视频</button>
+                    <button data-action="filter" data-value="album" aria-pressed="false">图集</button>
+                </div>
+                <p id="result-count" role="status"></p>
+                <div id="results"></div>
+                <button data-action="more-results" hidden>查看更多</button>
+            </section>
+        </div>
+    </dialog>
+    <dialog id="feed-comments" class="comments-panel" aria-label="作品评论">
+        <header>
+            <div><h2>作品评论</h2><small id="comment-source">收录的样本与本机留言</small></div>
+            <button data-action="back" aria-label="关闭评论">×</button>
+        </header>
+        <div id="comments-list" role="status" aria-live="polite"></div>
+        <form id="comment-form">
+            <input name="comment" aria-label="本机留言" required maxlength="200" placeholder="留下一条本机评论">
+            <button type="submit">添加</button>
+        </form>
+    </dialog>
+    <div id="notice" role="status" hidden></div>
+</main>
+</body>
 </html>
