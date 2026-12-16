@@ -110,14 +110,14 @@ function badge(type){
 }
 function orderActions(o){
  const s=status(o),id=o.id
- if(s==='待付款')return btn('change/'+id+'/cancel','取消订单')+btn('change/'+id+'/confirm','模拟付款','accent')
- if(activeOrder(o))return btn('change/'+id+'/refund','模拟退订')+btn('trips','查看行程','accent')
+ if(s==='待付款')return btn('change/'+id+'/cancel','取消订单')+btn('change/'+id+'/confirm','标记已付','accent')
+ if(activeOrder(o))return btn('change/'+id+'/refund','记录退订')+btn('trips','查看行程','accent')
  return (s==='已完成'?btn('rate/'+id,o.score?'我的点评':'点评'):'')+btn('again/'+id,o.from?'查看路线':'再次预订')
 }
 function orderCard(o){
  const [title,line,sub]=info(o)
  return `<article class="oc ${status(o)==='已取消'?'void':''}">
- ${btn('order/'+o.id,`<div class="flex">${badge(o.type)}<b>${o.type}</b><small>模拟</small><span class="push">${displayStatus(o)}</span></div>
+ ${btn('order/'+o.id,`<div class="flex">${badge(o.type)}<b>${o.type}</b><span class="push">${displayStatus(o)}</span></div>
  <div class="ocbody"><b>${title}</b><p>${line}</p><p>${sub}</p><strong>¥${o.amount}</strong>${o.flag==='refund'?'<small>已退款 ¥'+o.amount+'</small>':''}</div>`,'ocopen')}
  <div class="ocactions">${btn('order/'+o.id,'订单详情'+arrow)}${orderActions(o)}</div></article>`
 }
@@ -157,15 +157,15 @@ function filters(){
  }
 }
 function orderDetail(o){
- if(!o)return header('订单详情')+empty('未找到这笔模拟订单')
+ if(!o)return header('订单详情')+empty('未找到这笔订单')
  const [title,sub,line]=info(o)
  return `<section class="receipt">${header('订单号 '+o.id)}<h1>${displayStatus(o)}</h1>
- <div class="hint">学习版模拟记录 · 无实际交易，不可作为出行凭证</div>
+ <div class="hint">仅供行程规划，不可作为出行凭证</div>
  <article>${badge(o.type)} ${o.type}<h2>${title}</h2><p>${sub}</p><p>${line}</p>
  ${o.rooms?'<p>'+o.guests+' 位成人 · 含双早</p>':''}
  ${btn('city/'+o.place,cities[o.place].name+'旅行攻略'+arrow,'more')}</article>
- <article>${heading('费用明细')}<p>预订时间 <b>${o.booked}</b></p><p>订单金额 <b>¥${o.amount}</b></p>${o.flag==='refund'?'<p>已原路退回（模拟）<b>¥'+o.amount+'</b></p>':''}
- <p>来源 <b>${o.example?'示例记录':'本机模拟预订'}</b></p></article>
+ <article>${heading('费用明细')}<p>预订时间 <b>${o.booked}</b></p><p>订单金额 <b>¥${o.amount}</b></p>${o.flag==='refund'?'<p>退款金额<b>¥'+o.amount+'</b></p>':''}
+ <p>来源 <b>${o.example?'预置行程':'手动添加'}</b></p></article>
  ${status(o)==='已完成'?btn('allMemory/'+o.place,svg('Footprints')+' 查看旅行记录'+arrow,'refer'):''}
  <div class="actions">${orderActions(o)}</div></section>`
 }
@@ -190,10 +190,10 @@ function booking(place,type){
  const c=cities[place],hotel=type==='酒店',p=view.hotel
  const preset=hotel&&p?.place===place&&p.date>=isoDay()?p:null
  const date=preset?.date||isoDay()
- show('模拟预订',`<form id="book"><h3>${hotel?c.hotel:c.spots[0]+'游览票'}</h3>
+ show('记录预订',`<form id="book"><h3>${hotel?c.hotel:c.spots[0]+'游览票'}</h3>
  <label>${hotel?'入住':'游玩'}日期${dateInput('date',date,isoDay())}</label>
  ${hotel?`<label>离店日期${dateInput('end',preset?.end||shift(date,1),shift(date,1))}</label><label>房间<select name="rooms">${options([1,2,3,4],preset?.rooms||1)}</select>成人<select name="guests">${options([1,2,3,4],preset?.guests||1)}</select></label>`:''}
- <p>仅生成本机模拟订单，不会扣款或向商家提交。</p><button class="primary"></button></form>`)
+ <p>只保存到本机，不会向商家提交或扣款。</p><button class="primary"></button></form>`)
  bindDates($('#book'),hotel,(date,end,rooms,guests)=>createOrder(place,type,date,end,rooms,guests),hotel?c.price:68)
 }
 function bindDates(form,hotel,submit,price){
@@ -204,7 +204,7 @@ function bindDates(form,hotel,submit,price){
  }
  form.onchange=()=>{
  const [date,end,num]=values(),len=hotel&&date?nights(date,end):1
- form.querySelector('.primary').textContent=price?'生成待付款订单 · ¥'+len*num*price:'查 询 · 共'+len+'晚'
+ form.querySelector('.primary').textContent=price?'保存订单 · ¥'+len*num*price:'查 询 · 共'+len+'晚'
  }
  form.onchange()
  form.onsubmit=e=>{e.preventDefault();submit(...values())}
@@ -234,14 +234,14 @@ function myTrips(){
  const data=o.manual?null:info(o)
  return `<div class="stop"><h3>${head} <small>· 前往${c.name}</small></h3>
  <article>${o.manual?`<div class="flex">${svg('NotebookPen',17)}手动计划 · ${esc(o.origin)}出发${icon('remove/'+o.index,'Trash2','移除行程','push')}</div>${listRow(c,o.path,esc(o.name),esc(o.date))}`:
- `<div class="flex">${badge(o.type)}${o.code||o.type}<small class="push">${o.example?'示例订单':'本机模拟订单'}</small></div>
+ `<div class="flex">${badge(o.type)}${o.code||o.type}</div>
  ${o.from?`<div class="rail"><div><b>${o.depart}</b>${o.from}</div><span>${svg('ArrowRight',24)}<br>直达</span><div><b>${o.arrive}</b>${o.to}</div></div>`:
  `<div class="flex lodging">${img(c)}<div><b>${data[0]}</b><p>${data[2]}</p></div></div>`}
  <p class="ticketline">${displayStatus(o)}　${o.from?o.code.split(' · ')[1]:data[1]}</p>
  <div class="triplinks">${btn('order/'+o.id,'查看详情')}${btn('city/'+o.place,'目的地攻略')}</div>`}</article></div>`
  }
  return `<div class="tripcover"><nav>${btn('plans',svg('Route',19)+'我的路线') }${btn('marks',svg('MapPinned',19)+'旅行足迹')}${btn('tripMenu',svg('ListFilter',19)+'更多')}</nav>
- <div class="flex"><h1>我的行程</h1><small class="push">学习版 · 本机记录</small></div>
+ <div class="flex"><h1>我的行程</h1></div>
  <div class="tripfocus"><div class="flex">${btn('when/next','近期行程',!view.past?'accent':'')}${btn('when/past','历史行程',view.past?'accent':'')}${btn('openOrders/0','全部订单'+arrow,'push')}</div>
  ${first?listRow(cities[first.place],'city/'+first.place,cities[first.place].name+' · '+cities[first.place].theme,cities[first.place].spots.join(' · ')):'<p>本栏暂无行程</p>'}</div></div>
  <section class="timeline">${list.map(card).join('')||btn('dest','去探索目的地'+arrow,'more')}</section>${icon('addTrip','Plus','添加行程','addtrip')}`
@@ -272,7 +272,7 @@ function marks(){
  <nav>${years.map(y=>btn('year/'+y,y,view.year===y?'yfocus':'')).join('')}</nav>
  <article><span>我已去过</span><b>${ids.length} 座城市</b><b>${list.length} 条记录</b></article>
  <div class="tiles">${ids.map(id=>btn('memory/'+id,img(cities[id])+'<b>'+cities[id].name+'</b><small>'+list.find(o=>o.place===id).date.slice(0,4)+'</small>','tile')).join('')}</div>
- <footer>${list.length?'来自已完成的模拟订单和手动足迹':'本范围还没有足迹'} · 仅保存在本机</footer></section>`
+ <footer>${list.length?'来自已完成的订单和手动足迹':'本范围还没有足迹'} · 仅保存在本机</footer></section>`
 }
 function memory(id){
  const c=cities[id],list=shownVisits().filter(o=>o.place===+id)
@@ -282,7 +282,7 @@ function memory(id){
 }
 function messages(){
  const rows=records().filter(o=>status(o)!=='已完成')
- return header('消息').replace(icon('back','ChevronLeft','返回'),'<span></span>')+`<section class="pad"><div class="hint">订单与出行提醒 · 本机模拟</div>
+ return header('消息').replace(icon('back','ChevronLeft','返回'),'<span></span>')+`<section class="pad"><div class="hint">订单与出行提醒</div>
  ${listRow(null,'trips','我的行程','共 '+state.plans.length+' 条手动计划')}
  ${rows.map(o=>listRow(cities[o.place],'order/'+o.id,displayStatus(o)+' · '+info(o)[0],o.date+' · '+o.type)).join('')}
  ${btn('openOrders/0','查看全部订单'+arrow,'refer')}</section>`
@@ -290,7 +290,7 @@ function messages(){
 function me(){
  const shortcuts=[['favs','收藏',state.favs.length],['recent','浏览历史',state.recent.length],['plans','手动计划',state.plans.length],['likes','赞过',state.likes.length]]
  const row=(labels,ics,actions)=>'<div class="tools">'+labels.map((x,i)=>btn(actions[i],svg(ics[i],24)+x)).join('')+'</div>'
- return `<div class="member"><div class="flex"><img src="icon180.png" alt=""><h1>旅行者</h1><small>非官方学习版</small>${icon('about','Info','关于学习版','push')}${icon('preferences','Settings','设置')}</div>
+ return `<div class="member"><div class="flex"><img src="icon180.png?v=210" alt=""><h1>旅行者</h1>${icon('about','Info','关于应用','push')}${icon('preferences','Settings','设置')}</div>
  ${btn('marks','旅行足迹 · 点亮去过的城市'+arrow,'gold')}
  <div class="tools totals">${shortcuts.map(([a,t,n])=>btn(a,'<b>'+n+'</b>'+t)).join('')}</div>
  ${row([...orderTabs.slice(1),'全部订单'],['Wallet','BaggageClaim','RotateCcw','MessageSquareText','ReceiptText'],[1,2,3,4,0].map(x=>'openOrders/'+x))}
@@ -315,14 +315,14 @@ function home(){
  const top=[['酒店','Hotel','酒店'],['攻略/景点','BookOpen','攻略·景点'],['机票','Plane','机票'],['火车票','TrainFront','火车票'],['旅游/定制','Palmtree','旅游']]
  const lower=[['民宿/客栈','House','民宿·客栈'],['门票/玩乐','Ticket','门票·玩乐'],['接送机/包车','CarFront','接送机'],['租车','CarTaxiFront','专车·租车'],['跟团游','Flag','跟团游']]
  const services=list=>list.map(([label,ic,name])=>btn('service/'+name,svg(ic,24)+label)).join('')
- return `<header class="sky flex"><img src="icon180.png" alt=""><h1>携程学习版</h1>${btn('locate',city().name+svg('ChevronDown',14),'push') }${btn('openOrders/0',svg('ReceiptText',16)+' 我的订单')}</header>
+ return `<header class="sky flex"><img src="icon180.png?v=210" alt=""><h1>携程旅行</h1>${btn('locate',city().name+svg('ChevronDown',14),'push') }${btn('openOrders/0',svg('ReceiptText',16)+' 我的订单')}</header>
  <section class="deck"><div class="majors">${services(top)}</div><div class="minors">${services(lower)}</div>
  ${btn('service/全部服务',svg('BusFront',14)+svg('Ship',14)+svg('Gift',14)+' 更多产品 '+svg('ChevronDown',12),'allproducts')}
  <div class="seek"><div class="flex">${btn('search/home',svg('Search',18)+'<span>目的地/酒店/景点/关键字</span><i>'+svg('Search',18)+'</i>','seekbutton')}${btn('dest',svg('MapPinned',21)+'目的地','atlas')}</div>
  <div class="suggest">${[1,2,0,3,5,4,8,6,7].map(id=>btn('city/'+id,cities[id].name)).join('')}</div></div></section>
  <div class="startfeed"><nav>${[['特价精选','BadgePercent','service/特价·爆款'],['门票玩乐','Ticket','service/门票·玩乐'],['行程规划','Route','trips'],['旅行足迹','Footprints','marks'],['全部订单','ReceiptText','openOrders/0']].map(([t,i,a])=>btn(a,t+svg(i,22))).join('')}</nav>
  ${feed([cities[1],cities[2],cities[0],cities[6],cities[3],cities[4]],`<section class="hero" aria-label="目的地推荐">${hero}<div class="dots">${dots}</div></section>`)}
- ${btn('travel','去社区看更多旅拍'+arrow,'refer')}<footer>非官方学习版 · 价格和订单为模拟数据</footer></div>
+ ${btn('travel','去社区看更多旅拍'+arrow,'refer')}</div>
  ${btn('speak/home',svg('Mic',20)+' 语音搜索','talk')}`
 }
 
@@ -340,7 +340,7 @@ function recordAction(action){
  const f=$('#filters').elements
  f.period.value=f.type.value=f.start.value=f.end.value='';f.valid.checked=false;$('#filters p').textContent='';break
  }
- case 'orderMenu':show('订单选项',btn('resetOrders','清除筛选与搜索','refer')+btn('trips','我的行程','refer')+btn('preferences','模拟数据设置','refer'));break
+ case 'orderMenu':show('订单选项',btn('resetOrders','清除筛选与搜索','refer')+btn('trips','我的行程','refer')+btn('preferences','行程设置','refer'));break
  case 'book':booking(+id,op);break
  case 'again':{
  const o=getOrder(id)
@@ -349,13 +349,13 @@ function recordAction(action){
  break
  }
  case 'change':{
- const o=getOrder(id),label={refund:'模拟退订',cancel:'取消订单',confirm:'模拟付款'}[op]
- show(label,`<p>${info(o)[0]} · ¥${o.amount}</p><p>只更改本机模拟记录，没有真实交易。</p>${btn('apply/'+id+'/'+op,'确认'+label,'primary')}`);break
+ const o=getOrder(id),label={refund:'记录退订',cancel:'取消订单',confirm:'标记已付'}[op]
+ show(label,`<p>${info(o)[0]} · ¥${o.amount}</p><p>仅更新本机状态，不会扣款、退款或通知商家。</p>${btn('apply/'+id+'/'+op,'确认'+label,'primary')}`);break
  }
  case 'apply':{
  const o=getOrder(id)
  if(!o||(op==='refund'?!activeOrder(o):status(o)!=='待付款')){render();break}
- state.changes[id]=op==='confirm'?'':op;save();render(true);toast(op==='confirm'?'已模拟付款，已加入行程':'已取消模拟订单');break
+ state.changes[id]=op==='confirm'?'':op;save();render(true);toast(op==='confirm'?'已标记付款，已加入行程':'已取消订单记录');break
  }
  case 'rate':{
  const o=getOrder(id)
@@ -364,7 +364,7 @@ function recordAction(action){
  case 'score':state.scores[id]=+op;save();render(true);toast('已保存 '+op+' 星点评');break
  case 'tripMenu':show('更多',btn('marks',svg('MapPinned')+' 旅行足迹'+arrow,'refer')+btn('openOrders/0',svg('ReceiptText')+' 全部订单'+arrow,'refer')+btn('when/past',svg('FileClock')+' 历史行程'+arrow,'refer'));sheet.className='drawer';break
  case 'when':view.past=id==='past';offsets.trips=0;if(current==='trips')render();else go('trips');break
- case 'addTrip':show('添加行程',btn('dest','选择目的地，加入手动计划'+arrow,'refer')+btn('service/酒店','模拟预订酒店'+arrow,'refer')+btn('addMark','补记过去的足迹'+arrow,'refer'));break
+ case 'addTrip':show('添加行程',btn('dest','选择目的地，加入手动计划'+arrow,'refer')+btn('service/酒店','添加酒店住宿'+arrow,'refer')+btn('addMark','补记过去的足迹'+arrow,'refer'));break
  case 'allMemory':view.world=true;view.year='全部';go('memory/'+id);break
  case 'year':view.year=id;render(true);break
  case 'mode':view.world=id==='world';render(true);break
@@ -382,7 +382,7 @@ function recordAction(action){
  }
  case 'eraseMark':show('移除手动足迹？',btn('deleteMark/'+id,'确认移除','primary'));break
  case 'deleteMark':state.marks.splice(+id,1);save();render();break
- case 'preferences':show('学习版设置',btn('samples',state.samples?'隐藏示例订单和关联足迹':'显示示例订单和关联足迹','refer')+btn('install','添加到主屏幕'+arrow,'refer')+btn('about','关于学习版 · 2.0'+arrow,'refer')+'<p>只影响预置记录的显示，本机添加的行程、订单和足迹将保留。</p>');break
+ case 'preferences':show('设置',btn('samples',state.samples?'隐藏预置订单和关联足迹':'显示预置订单和关联足迹','refer')+btn('install','添加到主屏幕'+arrow,'refer')+btn('about','关于应用 · 2.1'+arrow,'refer')+'<p>只影响预置记录的显示，本机添加的行程、订单和足迹将保留。</p>');break
  case 'samples':state.samples=!state.samples;save();render(true);break
  case 'forget':state.history.splice(+id,1);save();inputQuery('');break
  default:return false
@@ -503,7 +503,7 @@ function service(name){
  return header(name)+`<div class="pad"><p class="hint">${notes[name]}</p>
  ${heading(rides?'选择目的地':stay?'精选住宿':'推荐城市',stay?btn('sort',ui.order?'恢复推荐排序':'价格从低到高','more'):btn('locate',city().name+'出发'+svg('ChevronDown',15),'more'))}
  ${list.map(c=>listRow(c,stay?'stay/'+c.id:'city/'+c.id+'/'+name,stay?c.hotel:rides?city().name+' 至 '+c.name:c.name,stay?c.name+' · '+c.spots[0]+'附近':name==='美食林'?food[c.id]:c.spots.join(' · '),stay?`<strong class="price">¥${c.price}<small> 起</small></strong>`:arrow)).join('')}
- <footer>本机行程规划 · 使用示例数据，不提供预订</footer></div>`
+ <footer>仅供行程规划</footer></div>`
 }
 function detail(type,id,serviceName){
  const c=cities[id], post=type==='post', stay=type==='stay'
@@ -516,18 +516,18 @@ function detail(type,id,serviceName){
  return `<div class="detail"><div class="cover">${img(c)}${icon('back','ChevronLeft','返回') }
  ${icon('fav','Star',fav?'取消收藏':'收藏',fav?'starred':'')}</div>
  <section class="paper"><span class="eyebrow">${svg('MapPin',16)}${c.name} · ${post?c.author:stay?'精选住宿':serviceName||c.theme}</span><h1>${name}</h1>
- ${stay?`<p class="price">¥${c.price}<small> 起 / 晚　示例价格</small></p><p>${c.spots[0]}附近 · 双人房 · 含双早</p>`:''}
+ ${stay?`<p class="price">¥${c.price}<small> 起 / 晚　参考价</small></p><p>${c.spots[0]}附近 · 双人房 · 含双早</p>`:''}
  ${serviceName?`<p>${notes[serviceName]||''}</p>`:''}
  ${!stay?`<p>${c.body}</p>`:''}
  ${heading(stay?'周边游玩':'一日游路线')}
  <ol>${c.spots.map(x=>'<li>'+x+'</li>').join('')}</ol>
  <p>当地美食　${food[c.id]}</p>
  ${post?btn('city/'+id,'去看'+c.name+'攻略'+arrow,'more'):listRow(c,'post/'+id,c.title,c.author+' · 旅拍')}
- ${!stay&&!post?listRow(c,'stay/'+id,c.hotel,'示例价格 ¥'+c.price+' 起 / 晚'):''}
+ ${!stay&&!post?listRow(c,'stay/'+id,c.hotel,'参考价 ¥'+c.price+' 起 / 晚'):''}
  </section>
  <div class="actions">${btn('fav',svg('Star',20)+(fav?'已收藏':'收藏'),fav?'starred':'')}
  ${post?btn('like/'+id,svg('Heart',20)+(liked?'已赞':'点赞'),liked?'liked':''):''}
- ${btn('plan','加入行程',stay||serviceName==='门票·玩乐'?'':'primary')}${stay||serviceName==='门票·玩乐'?btn('book/'+id+'/'+(stay?'酒店':'门票'),'模拟预订','primary'):''}</div></div>`
+ ${btn('plan','加入行程',stay||serviceName==='门票·玩乐'?'':'primary')}${stay||serviceName==='门票·玩乐'?btn('book/'+id+'/'+(stay?'酒店':'门票'),'记录预订','primary'):''}</div></div>`
 }
 function show(title,html){
  sheet.className=''
@@ -652,7 +652,7 @@ function act(action){
  case 'voice':listen();break
  case 'keyword':inputQuery(decodeURIComponent(value));remember();break
  case 'install':show('添加到主屏幕',navigator.standalone||matchMedia('(display-mode: standalone)').matches?'<p>已经在独立窗口中运行。</p>':'<p>在 iPhone 的 Safari 浏览器中打开此页，轻点分享按钮，选择“添加到主屏幕”，然后轻点“添加”。</p><p>首次从主屏幕打开时请保持联网，等待离线资源准备完成。</p>');break
- case 'about':show('关于学习版','<p>2.0 · 参考 flutter_ctrip 独立实现的非官方学习项目。配图由 AI 生成，内容和价格为示例，不提供真实预订或付款。</p><p>行程与收藏保存在本机。清除网站数据将删除记录。语音识别由浏览器提供，可能需要联网。</p><p>'+cacheStatus+'</p>');break
+ case 'about':show('关于应用','<p>2.1 · 独立行程管理工具，参考 flutter_ctrip 独立开发，与携程官方无关联。配图由 AI 生成，价格仅供参考，不提供订票或支付服务。</p><p>行程与收藏保存在本机。清除网站数据将删除记录。语音识别由浏览器提供，可能需要联网。</p><p>'+cacheStatus+'</p>');break
  default:
  if(parts()[0]==='search'&&cmd!=='dest')remember()
  if(cmd==='service')ui.order=value==='特价·爆款'
