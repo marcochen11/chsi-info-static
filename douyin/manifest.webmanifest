@@ -1,6 +1,6 @@
 {
   "id": "./",
-  "name": "Douyin-Vue 学习版",
+  "name": "Douyin-Vue",
   "short_name": "Douyin-Vue",
   "description": "基于开源 Douyin-Vue 的短视频学习应用",
   "lang": "zh-CN",
@@ -10,7 +10,7 @@
   "background_color": "#161622",
   "theme_color": "#161622",
   "icons": [
-    {"src": "./icon192.png", "sizes": "192x192", "type": "image/png"},
-    {"src": "./icon512.png", "sizes": "512x512", "type": "image/png"}
+    {"src": "./app-icon192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "./app-icon512.png", "sizes": "512x512", "type": "image/png"}
   ]
 }
