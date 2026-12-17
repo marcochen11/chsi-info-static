@@ -11,6 +11,7 @@ export function withRecent(recent, value) {
 
 let searchData;
 let authorData;
+let recommendations;
 
 export function isAlbum(work) {
     return Boolean(work?.images?.length || work?.image_infos?.length);
@@ -43,11 +44,34 @@ export function loadAuthors() {
     return authorData;
 }
 
+export function loadRecommendations() {
+    const absolute = path => new URL(path, import.meta.url).href;
+    recommendations ??= fetchJSON("iphone-recommended").then(works => works.map(work => {
+        const video = work.video;
+        video.poster = absolute(video.poster);
+        video.cover.url_list = video.cover.url_list.map(absolute);
+        video.play_addr.url_list = video.play_addr.url_list.map(absolute);
+        return work;
+    })).catch(error => {
+        recommendations = undefined;
+        throw error;
+    });
+    return recommendations;
+}
+
+export async function recommendationPage(start, pageSize) {
+    const works = await loadRecommendations();
+    return {total: works.length, list: works.slice(start, start + pageSize)};
+}
+
 export function loadDirectory() {
     if (!searchData) {
-        searchData = Promise.all([fetchJSON("videos"), loadAuthors()]).then(([works, users]) => {
-            const authors = Object.fromEntries(users.map(user => [String(user.uid), user]));
-            return {works, authors};
+        searchData = Promise.all([fetchJSON("videos"), loadAuthors(), loadRecommendations()]).then(([works, users, archived]) => {
+            const archiveIds = new Set(archived.map(work => String(work.aweme_id)));
+            const authors = Object.fromEntries(
+                [...archived.map(work => work.author), ...users].map(user => [String(user.uid), user])
+            );
+            return {works: [...works.filter(work => !archiveIds.has(String(work.aweme_id))), ...archived], authors};
         }).catch(error => {
             searchData = undefined;
             throw error;
