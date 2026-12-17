@@ -9,13 +9,13 @@ function likesLabel(value) {
 
 export function makeArchiveProfile(useDetailNavigation) {
     return {
-        name: "ArchiveProfile",
+        name: "Me",
         setup() {
             const {h, ref, shallowRef, computed, watch, nextTick, resolveComponent, onUnmounted} = globalThis.Vue;
             const router = globalThis.VueRouter.useRouter();
             const navigate = useDetailNavigation();
-            const Footer = resolveComponent("BaseFooter");
-            const Icon = resolveComponent("Icon");
+            // The upstream app mixin registers these components after setup.
+            const icon = name => h(resolveComponent("Icon"), {icon: name, "aria-hidden": true});
             const archive = shallowRef();
             const status = ref("loading");
             const tab = ref("works");
@@ -71,7 +71,7 @@ export function makeArchiveProfile(useDetailNavigation) {
                     h("img", {src: work.video.poster, loading: index < 9 ? "eager" : "lazy", decoding: "async", alt: ""}),
                     work.is_top && h("span", {class: "profile-archive-pinned"}, "置顶"),
                     h("span", {class: "profile-archive-card-meta"}, [
-                        h(Icon, {icon: "lucide:heart", "aria-hidden": true}),
+                        icon("lucide:heart"),
                         likesLabel(work.statistics.digg_count),
                     ]),
                 ]);
@@ -106,11 +106,11 @@ export function makeArchiveProfile(useDetailNavigation) {
                         ]),
                         h("div", {class: "profile-archive-actions"}, [
                             h("button", {type: "button", onClick: toggleSearch, "aria-expanded": showSearch.value},
-                                [h(Icon, {icon: "lucide:search", "aria-hidden": true}), "搜索作品"]),
+                                [icon("lucide:search"), "搜索作品"]),
                             h("button", {type: "button", onClick: () => router.push("/me/right-menu/look-history")},
-                                [h(Icon, {icon: "lucide:history", "aria-hidden": true}), "观看历史"]),
+                                [icon("lucide:history"), "观看历史"]),
                             h("a", {href: profile.source, target: "_blank", rel: "noopener noreferrer"},
-                                [h(Icon, {icon: "lucide:external-link", "aria-hidden": true}), "抖音主页"]),
+                                [icon("lucide:external-link"), "抖音主页"]),
                         ]),
                     ]),
                 ];
@@ -151,7 +151,7 @@ export function makeArchiveProfile(useDetailNavigation) {
                         type: "button", class: "profile-archive-more", onClick: load,
                     }, "重新加载"),
                 ]),
-                h(Footer, {"init-tab": 5}),
+                h(resolveComponent("BaseFooter"), {initTab: 5}),
             ]);
         },
     };
