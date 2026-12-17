@@ -1,14 +1,12 @@
-import {normalize, withRecent} from "./catalog.js";
+import {isAlbum, loadAuthors, loadDirectory, normalize, playableWork, withRecent} from "./catalog.js";
 
 const storageKey = "douyin-vue.search-history";
-let searchData;
-let authorData;
 
 export function matchWorks(works, authors, query, kind) {
     const words = normalize(query).split(/\s+/).filter(Boolean);
     if (!words.length) return [];
     return works.filter(work => {
-        const album = Boolean(work.images?.length || work.image_infos?.length);
+        const album = isAlbum(work);
         if ((kind === "video" && album) || (kind === "album" && !album)) return false;
         const author = authors[String(work.author_user_id)];
         const summary = normalize([
@@ -16,33 +14,6 @@ export function matchWorks(works, authors, query, kind) {
         ].join(" "));
         return words.every(word => summary.includes(word));
     });
-}
-
-async function fetchJSON(name) {
-    const response = await fetch(new URL(`./unpacked/data/${name}.json`, import.meta.url));
-    if (!response.ok) throw Error(name);
-    return response.json();
-}
-
-function loadAuthors() {
-    authorData ??= fetchJSON("users").catch(error => {
-        authorData = undefined;
-        throw error;
-    });
-    return authorData;
-}
-
-function loadDirectory() {
-    if (!searchData) {
-        searchData = Promise.all([fetchJSON("videos"), loadAuthors()]).then(([works, users]) => {
-            const authors = Object.fromEntries(users.map(user => [String(user.uid), user]));
-            return {works, authors};
-        }).catch(error => {
-            searchData = undefined;
-            throw error;
-        });
-    }
-    return searchData;
 }
 
 export function setupWorkSearch(Search, toDetail, imageURL) {
@@ -105,16 +76,7 @@ export function setupWorkSearch(Search, toDetail, imageURL) {
 
     function openWork(index) {
         const {authors} = directory.value;
-        const list = matches.value.slice(0, limit.value).map(work => ({
-            ...work, type: "recommend-video",
-            author: authors[String(work.author_user_id)] ?? {
-                uid: String(work.author_user_id),
-                nickname: "作者",
-                avatar_168x168: {url_list: []},
-                avatar_300x300: {url_list: []},
-                cover_url: [],
-            },
-        }));
+        const list = matches.value.slice(0, limit.value).map(work => playableWork(work, authors));
         toDetail("/video-detail", {}, {index, list});
     }
 
