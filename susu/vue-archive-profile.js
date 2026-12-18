@@ -78,21 +78,23 @@ export function makeArchiveProfile(useDetailNavigation) {
             }
 
             function header(profile) {
-                return [
-                    h("header", {class: "profile-archive-header", style: {backgroundImage: `url("${profile.cover}")`}}, [
-                        h("div", {class: "profile-archive-heading"}, [
-                            h("span", "我"),
-                            h("small", "公开资料归档"),
+                return h("header", {class: "profile-archive-header"}, [
+                    h("div", {class: "profile-archive-cover", style: {backgroundImage: `url("${profile.cover}")`}}, [
+                        h("div", {class: "profile-archive-toolbar"}, [
+                            h("button", {type: "button", onClick: toggleSearch, "aria-expanded": showSearch.value,
+                                "aria-label": "搜索作品"}, icon("lucide:search")),
+                            h("button", {type: "button", "aria-label": "观看历史",
+                                onClick: () => router.push("/me/right-menu/look-history")}, icon("lucide:history")),
                         ]),
+                    ]),
+                    h("section", {class: "profile-archive-details", "aria-label": "公开资料"}, [
                         h("div", {class: "profile-archive-identity"}, [
-                            h("img", {src: profile.avatar, alt: "", width: 64, height: 64}),
+                            h("img", {src: profile.avatar, alt: "", width: 70, height: 70}),
                             h("div", [
                                 h("h1", profile.name),
                                 h("p", `抖音号 ${profile.handle}`),
                             ]),
                         ]),
-                    ]),
-                    h("section", {class: "profile-archive-details", "aria-label": "公开资料"}, [
                         h("dl", {class: "profile-archive-stats"}, [
                             ["获赞", profile.likes], ["朋友", profile.friends ?? "未公开"],
                             ["关注", profile.following], ["粉丝", profile.followers],
@@ -105,16 +107,11 @@ export function makeArchiveProfile(useDetailNavigation) {
                                     "aria-label": `${profile.age} 岁，查看公开年龄来源`}, `${profile.age} 岁`),
                             h("span", `IP 属地 · ${profile.ipRegion}`),
                         ]),
-                        h("div", {class: "profile-archive-actions"}, [
-                            h("button", {type: "button", onClick: toggleSearch, "aria-expanded": showSearch.value},
-                                [icon("lucide:search"), "搜索作品"]),
-                            h("button", {type: "button", onClick: () => router.push("/me/right-menu/look-history")},
-                                [icon("lucide:history"), "观看历史"]),
-                            h("a", {href: profile.source, target: "_blank", rel: "noopener noreferrer"},
-                                [icon("lucide:external-link"), "抖音主页"]),
-                        ]),
+                        h("a", {class: "profile-archive-source", href: profile.source, target: "_blank",
+                            rel: "noopener noreferrer"}, ["查看抖音主页", icon("lucide:arrow-up-right")]),
+                        h("p", {class: "profile-archive-credit"}, "Douyin-Vue 是独立的前端练习项目，与抖音无关联。"),
                     ]),
-                ];
+                ]);
             }
 
             function worksSection(works) {
@@ -135,7 +132,7 @@ export function makeArchiveProfile(useDetailNavigation) {
 
             return () => h("div", {class: "Me profile-archive"}, [
                 h("main", {class: "profile-archive-scroll"}, archive.value ? [
-                    ...header(archive.value.profile),
+                    header(archive.value.profile),
                     h("nav", {class: "profile-archive-tabs", "aria-label": "作品和本机资料库"}, [
                         ["works", `作品 ${archive.value.works.length}`], ["saved", "本机收藏"], ["liked", "本机喜欢"],
                     ].map(([key, label]) => h("button", {

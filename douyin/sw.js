@@ -15,6 +15,8 @@ self.addEventListener("install", event => {
     event.waitUntil((async () => {
         const cache = await caches.open(staticCache);
         await cache.addAll([...files].map(href => new Request(href, {cache: "reload"})));
+        // Earlier releases could remain in "waiting" for as long as a Tide tab was open.
+        await self.skipWaiting();
     })());
 });
 

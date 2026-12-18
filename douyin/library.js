@@ -1,6 +1,7 @@
 import {isAlbum} from "./catalog.js";
+import {localKey, site} from "./site.js";
 
-const key = "douyin-vue.library.v1";
+const key = localKey("douyin-vue.library.v1");
 const oldKey = "tide.pwa.feed.v1";
 const maxHistory = 240;
 const idOf = value => String(value ?? "");
@@ -24,7 +25,7 @@ export function readLibrary() {
     if (current) return current;
     try {
         serialized = localStorage.getItem(key);
-        current = decode(serialized, !serialized ? localStorage.getItem(oldKey) : null);
+        current = decode(serialized, !serialized && site.path === "douyin" ? localStorage.getItem(oldKey) : null);
     } catch {
         current = empty;
     }
