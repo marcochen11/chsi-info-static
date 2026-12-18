@@ -1,3 +1,5 @@
+import {site} from "./site.js";
+
 export function normalize(text) {
     return String(text ?? "").normalize("NFKC").toLocaleLowerCase("zh-CN").trim();
 }
@@ -77,14 +79,14 @@ export function ageInYears(birthDate, now = new Date()) {
 }
 
 export function loadProfileArchive() {
-    profileArchive ??= fetchJSON("zhang-yaqian").then(({profile, works}) => {
+    profileArchive ??= fetchJSON(site.profile).then(({profile, works}) => {
         const avatar = local(profile.avatar);
         const cover = local(profile.cover);
-        const age = ageInYears(profile.birthDate);
+        const age = profile.birthDate ? ageInYears(profile.birthDate) : profile.age ?? null;
         const author = {
             uid: profile.uid, unique_id: profile.handle, short_id: "", nickname: profile.name,
             avatar_168x168: {url_list: [avatar]}, avatar_300x300: {url_list: [avatar]},
-            cover_url: [{url_list: [cover]}], ip_location: profile.ipRegion, user_age: age,
+            cover_url: [{url_list: [cover]}], ip_location: profile.ipRegion, user_age: age ?? -1,
             aweme_count: works.length, following_count: Number(profile.following),
             mplatform_followers_count: profile.followers, total_favorited: profile.likes,
         };
@@ -116,10 +118,10 @@ export function loadDirectory() {
                     [...users, ...items.map(work => work.author)].map(user => [String(user.uid), user])
                 );
                 return {works: [...works.filter(work => !archived.has(String(work.aweme_id))), ...items], authors};
-        }).catch(error => {
-            searchData = undefined;
-            throw error;
-        });
+            }).catch(error => {
+                searchData = undefined;
+                throw error;
+            });
     }
     return searchData;
 }

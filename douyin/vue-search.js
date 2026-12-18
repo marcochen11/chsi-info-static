@@ -1,6 +1,7 @@
 import {isAlbum, loadAuthors, loadDirectory, normalize, playableWork, withRecent} from "./catalog.js";
+import {localKey} from "./site.js";
 
-const storageKey = "douyin-vue.search-history";
+const storageKey = localKey("douyin-vue.search-history");
 
 export function matchWorks(works, authors, query, kind) {
     const words = normalize(query).split(/\s+/).filter(Boolean);
