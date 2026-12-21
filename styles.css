@@ -9,26 +9,4 @@
 
 .site-demo-notice{max-width:600px;margin:0 auto;background:#fff6d6;color:#92682d;text-align:center;padding:7px 10px;font-size:11px;line-height:16px;border-bottom:1px solid #eee1ba}.login-page input:disabled{background:#f8f9f9;color:#aaa}.report-list-viewport{min-height:calc(100dvh - 31px)}@media print{.site-demo-notice{display:block;color:#555;border:1px solid #bbb;background:#fff}}
 
-.demo-badge {
-  position: fixed;
-  right: max(env(safe-area-inset-right, 0px), calc((100vw - 600px) / 2 - 26px));
-  top: 50%;
-  transform: translateY(-50%);
-  writing-mode: vertical-rl;
-  padding: 9px 2px;
-  color: #115849;
-  background: #e3f6ee;
-  border: 1px solid #abdccc;
-  border-right: none;
-  border-radius: 6px 0 0 6px;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  line-height: 15px;
-  z-index: 9;
-  pointer-events: none;
-}
-@media print {
-  .demo-badge { color: #222; background: white; border: 1px solid #777; right: 0; }
-  .demo-badge::after { content: " · 资料虚构"; }
-}
+.demo-disclosure{display:block;position:relative;max-width:600px;margin:0 auto;padding:9px 12px;background:#fff;color:#666;opacity:1;font-size:12px;line-height:18px;text-align:center;border-top:1px solid #eee}body[data-page="dashboard"] .bottom-nav{bottom:37px}body[data-page="dashboard"]>.demo-disclosure{position:fixed;z-index:6;bottom:0;left:50%;transform:translateX(-50%);width:100%;height:37px}.dashboard{padding-bottom:99px}@media print{.demo-disclosure{display:block!important;position:static!important;color:#555!important;opacity:1!important;font-size:12px!important}}

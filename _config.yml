@@ -1,14 +1,26 @@
-# Publish the main demo only. Keep the four apps offline.
-# offline/ emits only the existing service-worker retirement scripts.
+# Temporary shutdown. Keep all app source in Git, outside the Pages output.
+# Reverting the shutdown commit restores the original static build.
 theme: null
 readme_index:
   enabled: false
 exclude:
   - ".gitignore"
   - "README.md"
-  - "data.js"
-  - "assets/demo-avatar.jpg"
+  - "account"
+  - "app.js"
+  - "archive"
+  - "assets"
   - "ctrip"
+  - "dashboard"
+  - "data.js"
+  - "demo-school.js"
   - "douyin"
+  - "education"
+  - "index.html"
+  - "login"
+  - "report"
+  - "reports"
+  - "student"
+  - "styles.css"
   - "susu"
   - "xiaoruan"
